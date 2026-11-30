@@ -3,15 +3,10 @@ import 'package:json_annotation/json_annotation.dart';
 enum UserRole {
   user,
   admin,
-  unknown,
-}
+  unknown;
 
-class UserRoleConverter implements JsonConverter<UserRole, String?> {
-  const UserRoleConverter();
-
-  @override
-  UserRole fromJson(String? json) {
-    switch (json) {
+  static UserRole fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
       case 'user':
         return UserRole.user;
       case 'admin':
@@ -20,6 +15,13 @@ class UserRoleConverter implements JsonConverter<UserRole, String?> {
         return UserRole.unknown;
     }
   }
+}
+
+class UserRoleConverter implements JsonConverter<UserRole, dynamic> {
+  const UserRoleConverter();
+
+  @override
+  UserRole fromJson(dynamic json) => UserRole.fromJsonValue(json);
 
   @override
   String toJson(UserRole object) => object.name;
@@ -37,18 +39,12 @@ enum ProjectMemberRole {
       case ProjectMemberRole.member:
         return 'Member';
       case ProjectMemberRole.unknown:
-        return 'Unknown';
+        return 'Member';
     }
   }
-}
 
-class ProjectMemberRoleConverter
-    implements JsonConverter<ProjectMemberRole, String?> {
-  const ProjectMemberRoleConverter();
-
-  @override
-  ProjectMemberRole fromJson(String? json) {
-    switch (json) {
+  static ProjectMemberRole fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
       case 'admin':
         return ProjectMemberRole.admin;
       case 'member':
@@ -57,6 +53,15 @@ class ProjectMemberRoleConverter
         return ProjectMemberRole.unknown;
     }
   }
+}
+
+class ProjectMemberRoleConverter
+    implements JsonConverter<ProjectMemberRole, dynamic> {
+  const ProjectMemberRoleConverter();
+
+  @override
+  ProjectMemberRole fromJson(dynamic json) =>
+      ProjectMemberRole.fromJsonValue(json);
 
   @override
   String toJson(ProjectMemberRole object) => object.name;
@@ -77,14 +82,9 @@ enum ProjectStatus {
         return 'Unknown';
     }
   }
-}
 
-class ProjectStatusConverter implements JsonConverter<ProjectStatus, String?> {
-  const ProjectStatusConverter();
-
-  @override
-  ProjectStatus fromJson(String? json) {
-    switch (json) {
+  static ProjectStatus fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
       case 'active':
         return ProjectStatus.active;
       case 'archived':
@@ -93,6 +93,13 @@ class ProjectStatusConverter implements JsonConverter<ProjectStatus, String?> {
         return ProjectStatus.unknown;
     }
   }
+}
+
+class ProjectStatusConverter implements JsonConverter<ProjectStatus, dynamic> {
+  const ProjectStatusConverter();
+
+  @override
+  ProjectStatus fromJson(dynamic json) => ProjectStatus.fromJsonValue(json);
 
   @override
   String toJson(ProjectStatus object) => object.name;
@@ -117,6 +124,7 @@ enum TaskStatus {
     }
   }
 
+  /// Matches model_guide.md Mongoose enum: "todo" | "inProgress" | "Completed"
   String get apiValue {
     switch (this) {
       case TaskStatus.todo:
@@ -124,29 +132,32 @@ enum TaskStatus {
       case TaskStatus.inProgress:
         return 'inProgress';
       case TaskStatus.completed:
-        return 'completed';
+        return 'Completed';
       case TaskStatus.unknown:
         return 'unknown';
     }
   }
-}
 
-class TaskStatusConverter implements JsonConverter<TaskStatus, String?> {
-  const TaskStatusConverter();
-
-  @override
-  TaskStatus fromJson(String? json) {
-    switch (json) {
+  static TaskStatus fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
       case 'todo':
         return TaskStatus.todo;
       case 'inProgress':
         return TaskStatus.inProgress;
+      case 'Completed':
       case 'completed':
         return TaskStatus.completed;
       default:
         return TaskStatus.unknown;
     }
   }
+}
+
+class TaskStatusConverter implements JsonConverter<TaskStatus, dynamic> {
+  const TaskStatusConverter();
+
+  @override
+  TaskStatus fromJson(dynamic json) => TaskStatus.fromJsonValue(json);
 
   @override
   String toJson(TaskStatus object) => object.apiValue;
@@ -170,14 +181,9 @@ enum TaskPriority {
         return 'Unknown';
     }
   }
-}
 
-class TaskPriorityConverter implements JsonConverter<TaskPriority, String?> {
-  const TaskPriorityConverter();
-
-  @override
-  TaskPriority fromJson(String? json) {
-    switch (json) {
+  static TaskPriority fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
       case 'low':
         return TaskPriority.low;
       case 'medium':
@@ -188,61 +194,100 @@ class TaskPriorityConverter implements JsonConverter<TaskPriority, String?> {
         return TaskPriority.unknown;
     }
   }
+}
+
+class TaskPriorityConverter implements JsonConverter<TaskPriority, dynamic> {
+  const TaskPriorityConverter();
+
+  @override
+  TaskPriority fromJson(dynamic json) => TaskPriority.fromJsonValue(json);
 
   @override
   String toJson(TaskPriority object) => object.name;
 }
 
 enum NotificationType {
-  assigned,
-  updated,
-  completed,
-  comment,
-  projectInvite,
+  taskAssigned,
+  taskUpdated,
+  taskCompleted,
+  commentAdded,
+  projectMemberAdded,
+  projectMemberRemoved,
   unknown;
 
   String get label {
     switch (this) {
-      case NotificationType.assigned:
-        return 'Assigned';
-      case NotificationType.updated:
-        return 'Updated';
-      case NotificationType.completed:
-        return 'Completed';
-      case NotificationType.comment:
-        return 'Comment';
-      case NotificationType.projectInvite:
-        return 'Project Invite';
+      case NotificationType.taskAssigned:
+        return 'Task assigned';
+      case NotificationType.taskUpdated:
+        return 'Task updated';
+      case NotificationType.taskCompleted:
+        return 'Task completed';
+      case NotificationType.commentAdded:
+        return 'New comment';
+      case NotificationType.projectMemberAdded:
+        return 'Project invite';
+      case NotificationType.projectMemberRemoved:
+        return 'Removed from project';
       case NotificationType.unknown:
         return 'Notification';
+    }
+  }
+
+  String get apiValue {
+    switch (this) {
+      case NotificationType.taskAssigned:
+        return 'task_assigned';
+      case NotificationType.taskUpdated:
+        return 'task_updated';
+      case NotificationType.taskCompleted:
+        return 'task_completed';
+      case NotificationType.commentAdded:
+        return 'comment_added';
+      case NotificationType.projectMemberAdded:
+        return 'project_member_added';
+      case NotificationType.projectMemberRemoved:
+        return 'project_member_removed';
+      case NotificationType.unknown:
+        return 'unknown';
+    }
+  }
+
+  static NotificationType fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
+      case 'task_assigned':
+      case 'assigned':
+        return NotificationType.taskAssigned;
+      case 'task_updated':
+      case 'updated':
+        return NotificationType.taskUpdated;
+      case 'task_completed':
+      case 'completed':
+        return NotificationType.taskCompleted;
+      case 'comment_added':
+      case 'comment':
+        return NotificationType.commentAdded;
+      case 'project_member_added':
+      case 'projectInvite':
+        return NotificationType.projectMemberAdded;
+      case 'project_member_removed':
+        return NotificationType.projectMemberRemoved;
+      default:
+        return NotificationType.unknown;
     }
   }
 }
 
 class NotificationTypeConverter
-    implements JsonConverter<NotificationType, String?> {
+    implements JsonConverter<NotificationType, dynamic> {
   const NotificationTypeConverter();
 
   @override
-  NotificationType fromJson(String? json) {
-    switch (json) {
-      case 'assigned':
-        return NotificationType.assigned;
-      case 'updated':
-        return NotificationType.updated;
-      case 'completed':
-        return NotificationType.completed;
-      case 'comment':
-        return NotificationType.comment;
-      case 'projectInvite':
-        return NotificationType.projectInvite;
-      default:
-        return NotificationType.unknown;
-    }
-  }
+  NotificationType fromJson(dynamic json) =>
+      NotificationType.fromJsonValue(json);
 
   @override
-  String toJson(NotificationType object) => object.name;
+  String toJson(NotificationType object) => object.apiValue;
 }
 
 enum ActivityAction {
@@ -251,6 +296,7 @@ enum ActivityAction {
   deleted,
   completed,
   assigned,
+  statusChanged,
   commented,
   memberAdded,
   memberRemoved,
@@ -268,6 +314,8 @@ enum ActivityAction {
         return 'Completed';
       case ActivityAction.assigned:
         return 'Assigned';
+      case ActivityAction.statusChanged:
+        return 'Status changed';
       case ActivityAction.commented:
         return 'Commented';
       case ActivityAction.memberAdded:
@@ -278,15 +326,34 @@ enum ActivityAction {
         return 'Activity';
     }
   }
-}
 
-class ActivityActionConverter
-    implements JsonConverter<ActivityAction, String?> {
-  const ActivityActionConverter();
+  String get apiValue {
+    switch (this) {
+      case ActivityAction.created:
+        return 'created';
+      case ActivityAction.updated:
+        return 'updated';
+      case ActivityAction.deleted:
+        return 'deleted';
+      case ActivityAction.completed:
+        return 'completed';
+      case ActivityAction.assigned:
+        return 'assigned';
+      case ActivityAction.statusChanged:
+        return 'status_changed';
+      case ActivityAction.commented:
+        return 'commented';
+      case ActivityAction.memberAdded:
+        return 'member_added';
+      case ActivityAction.memberRemoved:
+        return 'member_removed';
+      case ActivityAction.unknown:
+        return 'unknown';
+    }
+  }
 
-  @override
-  ActivityAction fromJson(String? json) {
-    switch (json) {
+  static ActivityAction fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
       case 'created':
         return ActivityAction.created;
       case 'updated':
@@ -297,17 +364,64 @@ class ActivityActionConverter
         return ActivityAction.completed;
       case 'assigned':
         return ActivityAction.assigned;
+      case 'status_changed':
+        return ActivityAction.statusChanged;
       case 'commented':
         return ActivityAction.commented;
+      case 'member_added':
       case 'memberAdded':
         return ActivityAction.memberAdded;
+      case 'member_removed':
       case 'memberRemoved':
         return ActivityAction.memberRemoved;
       default:
         return ActivityAction.unknown;
     }
   }
+}
+
+class ActivityActionConverter
+    implements JsonConverter<ActivityAction, dynamic> {
+  const ActivityActionConverter();
 
   @override
-  String toJson(ActivityAction object) => object.name;
+  ActivityAction fromJson(dynamic json) => ActivityAction.fromJsonValue(json);
+
+  @override
+  String toJson(ActivityAction object) => object.apiValue;
+}
+
+enum ActivityEntityType {
+  project,
+  task,
+  comment,
+  member,
+  unknown;
+
+  static ActivityEntityType fromJsonValue(dynamic value) {
+    switch (value?.toString().trim()) {
+      case 'project':
+        return ActivityEntityType.project;
+      case 'task':
+        return ActivityEntityType.task;
+      case 'comment':
+        return ActivityEntityType.comment;
+      case 'member':
+        return ActivityEntityType.member;
+      default:
+        return ActivityEntityType.unknown;
+    }
+  }
+}
+
+class ActivityEntityTypeConverter
+    implements JsonConverter<ActivityEntityType, dynamic> {
+  const ActivityEntityTypeConverter();
+
+  @override
+  ActivityEntityType fromJson(dynamic json) =>
+      ActivityEntityType.fromJsonValue(json);
+
+  @override
+  String toJson(ActivityEntityType object) => object.name;
 }

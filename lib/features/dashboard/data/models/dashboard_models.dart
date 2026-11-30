@@ -1,12 +1,13 @@
 import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:taskflow_mobile/core/models/json_helpers.dart';
 import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 
 part 'dashboard_models.g.dart';
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 class DashboardSummaryModel extends Equatable {
   const DashboardSummaryModel({
     this.totalTasks = 0,
@@ -35,11 +36,36 @@ class DashboardSummaryModel extends Equatable {
   final List<ActivityLogModel> recentActivities;
 
   bool get hasChartData =>
-      totalTasks > 0 ||
-      statusDistribution.any((item) => item.count > 0);
+      totalTasks > 0 || statusDistribution.any((item) => item.count > 0);
 
-  factory DashboardSummaryModel.fromJson(Map<String, dynamic> json) =>
-      _$DashboardSummaryModelFromJson(json);
+  factory DashboardSummaryModel.fromJson(Map<String, dynamic> json) {
+    List<T> parseList<T>(dynamic raw, T Function(Map<String, dynamic>) mapper) {
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((e) => mapper(safeMap(e)))
+          .toList();
+    }
+
+    return DashboardSummaryModel(
+      totalTasks: safeInt(json['totalTasks']),
+      todoTasks: safeInt(json['todoTasks']),
+      inProgressTasks: safeInt(json['inProgressTasks']),
+      completedTasks: safeInt(json['completedTasks']),
+      overdueTasks: safeInt(json['overdueTasks']),
+      completionRate: safeDouble(json['completionRate']),
+      statusDistribution:
+          parseList(json['statusDistribution'], TaskDistributionModel.fromJson),
+      priorityDistribution: parseList(
+        json['priorityDistribution'],
+        TaskDistributionModel.fromJson,
+      ),
+      recentProjects: parseList(json['recentProjects'], ProjectModel.fromJson),
+      upcomingTasks: parseList(json['upcomingTasks'], TaskModel.fromJson),
+      recentActivities:
+          parseList(json['recentActivities'], ActivityLogModel.fromJson),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$DashboardSummaryModelToJson(this);
 
@@ -59,7 +85,7 @@ class DashboardSummaryModel extends Equatable {
       ];
 }
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 class TaskDistributionModel extends Equatable {
   const TaskDistributionModel({
     required this.label,
@@ -69,8 +95,12 @@ class TaskDistributionModel extends Equatable {
   final String label;
   final int count;
 
-  factory TaskDistributionModel.fromJson(Map<String, dynamic> json) =>
-      _$TaskDistributionModelFromJson(json);
+  factory TaskDistributionModel.fromJson(Map<String, dynamic> json) {
+    return TaskDistributionModel(
+      label: safeString(json['label']),
+      count: safeInt(json['count']),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$TaskDistributionModelToJson(this);
 
@@ -78,7 +108,7 @@ class TaskDistributionModel extends Equatable {
   List<Object?> get props => [label, count];
 }
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 class TaskTrendPointModel extends Equatable {
   const TaskTrendPointModel({
     required this.date,
@@ -90,8 +120,13 @@ class TaskTrendPointModel extends Equatable {
   final int createdCount;
   final int completedCount;
 
-  factory TaskTrendPointModel.fromJson(Map<String, dynamic> json) =>
-      _$TaskTrendPointModelFromJson(json);
+  factory TaskTrendPointModel.fromJson(Map<String, dynamic> json) {
+    return TaskTrendPointModel(
+      date: safeDateTime(json['date']),
+      createdCount: safeInt(json['createdCount']),
+      completedCount: safeInt(json['completedCount']),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$TaskTrendPointModelToJson(this);
 

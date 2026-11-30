@@ -6,22 +6,9 @@ part of 'user_model.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-UserModel _$UserModelFromJson(Map<String, dynamic> json) => UserModel(
-  id: json['_id'] as String,
-  name: json['name'] as String,
-  email: json['email'] as String,
-  profileImage: json['profileImage'] as String?,
-  role: json['role'] == null
-      ? UserRole.user
-      : const UserRoleConverter().fromJson(json['role'] as String?),
-  isActive: json['isActive'] as bool? ?? true,
-  createdAt: DateTime.parse(json['createdAt'] as String),
-  updatedAt: json['updatedAt'] == null
-      ? null
-      : DateTime.parse(json['updatedAt'] as String),
-);
-
 Map<String, dynamic> _$UserModelToJson(UserModel instance) => <String, dynamic>{
+  'stringify': instance.stringify,
+  'hashCode': instance.hashCode,
   '_id': instance.id,
   'name': instance.name,
   'email': instance.email,
@@ -30,34 +17,27 @@ Map<String, dynamic> _$UserModelToJson(UserModel instance) => <String, dynamic>{
   'isActive': instance.isActive,
   'createdAt': instance.createdAt.toIso8601String(),
   'updatedAt': instance.updatedAt?.toIso8601String(),
+  'props': instance.props,
 };
-
-UserSummaryModel _$UserSummaryModelFromJson(Map<String, dynamic> json) =>
-    UserSummaryModel(
-      id: json['_id'] as String,
-      name: json['name'] as String,
-      email: json['email'] as String,
-      profileImage: json['profileImage'] as String?,
-    );
 
 Map<String, dynamic> _$UserSummaryModelToJson(UserSummaryModel instance) =>
     <String, dynamic>{
+      'stringify': instance.stringify,
+      'hashCode': instance.hashCode,
       '_id': instance.id,
       'name': instance.name,
       'email': instance.email,
       'profileImage': instance.profileImage,
+      'props': instance.props,
     };
-
-AuthResponseModel _$AuthResponseModelFromJson(Map<String, dynamic> json) =>
-    AuthResponseModel(
-      accessToken: json['accessToken'] as String,
-      user: UserModel.fromJson(json['user'] as Map<String, dynamic>),
-    );
 
 Map<String, dynamic> _$AuthResponseModelToJson(AuthResponseModel instance) =>
     <String, dynamic>{
+      'stringify': instance.stringify,
+      'hashCode': instance.hashCode,
       'accessToken': instance.accessToken,
       'user': instance.user,
+      'props': instance.props,
     };
 
 RegisterRequestModel _$RegisterRequestModelFromJson(

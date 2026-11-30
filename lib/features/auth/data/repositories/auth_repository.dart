@@ -57,10 +57,15 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       final map = ApiResponseParser.asMap(response.data);
       ApiResponseParser.ensureSuccess(map);
-      final data = map['data'];
-      if (data is Map && data['accessToken'] != null && data['user'] is Map) {
-        final auth = AuthResponseModel.fromJson(Map<String, dynamic>.from(data));
-        await _tokenStorage.saveToken(auth.accessToken);
+      final payload = map['data'] is Map
+          ? Map<String, dynamic>.from(map['data'] as Map)
+          : map;
+      final token = payload['accessToken'] ?? payload['token'];
+      if (token != null && payload['user'] is Map) {
+        final auth = AuthResponseModel.fromJson(payload);
+        if (auth.accessToken.isNotEmpty) {
+          await _tokenStorage.saveToken(auth.accessToken);
+        }
         return auth;
       }
       return null;
@@ -75,7 +80,13 @@ class AuthRepositoryImpl implements AuthRepository {
       final response = await _dioClient.get(ApiEndpoints.me);
       return ApiResponseParser.extractData(
         response.data,
-        (data) => UserModel.fromJson(Map<String, dynamic>.from(data as Map)),
+        (data) {
+          final map = Map<String, dynamic>.from(data as Map);
+          final userMap = map['user'] is Map
+              ? Map<String, dynamic>.from(map['user'] as Map)
+              : map;
+          return UserModel.fromJson(userMap);
+        },
       );
     } catch (e) {
       throw Failure.fromException(e);

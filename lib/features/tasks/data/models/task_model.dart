@@ -1,12 +1,56 @@
 import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/models/json_helpers.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 
 part 'task_model.g.dart';
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
+@TaskStatusConverter()
+class TaskRefModel extends Equatable {
+  const TaskRefModel({
+    required this.id,
+    required this.title,
+    this.status = TaskStatus.todo,
+  });
+
+  @JsonKey(name: '_id')
+  final String id;
+  final String title;
+  final TaskStatus status;
+
+  factory TaskRefModel.fromJson(Map<String, dynamic> json) {
+    return TaskRefModel(
+      id: readEntityId(json),
+      title: safeString(json['title'], 'Task'),
+      status: json['status'] == null
+          ? TaskStatus.todo
+          : TaskStatus.fromJsonValue(json['status']),
+    );
+  }
+
+  /// Handles `string | TaskRef | null`.
+  static TaskRefModel? fromDynamic(dynamic value) {
+    if (value == null) return null;
+    if (value is String) {
+      if (value.isEmpty) return null;
+      return TaskRefModel(id: value, title: 'Task');
+    }
+    if (value is Map) {
+      return TaskRefModel.fromJson(safeMap(value));
+    }
+    return null;
+  }
+
+  Map<String, dynamic> toJson() => _$TaskRefModelToJson(this);
+
+  @override
+  List<Object?> get props => [id, title, status];
+}
+
+@JsonSerializable(createFactory: false)
 @TaskStatusConverter()
 @TaskPriorityConverter()
 class TaskModel extends Equatable {
@@ -72,8 +116,30 @@ class TaskModel extends Equatable {
     );
   }
 
-  factory TaskModel.fromJson(Map<String, dynamic> json) =>
-      _$TaskModelFromJson(json);
+  factory TaskModel.fromJson(Map<String, dynamic> json) {
+    return TaskModel(
+      id: readEntityId(json),
+      title: safeString(json['title'], 'Untitled Task'),
+      description: safeNullableString(json['description']),
+      project: ProjectSummaryModel.fromDynamic(json['project']),
+      createdBy: UserSummaryModel.fromDynamic(json['createdBy']),
+      assignedTo: json['assignedTo'] == null
+          ? null
+          : UserSummaryModel.fromDynamic(json['assignedTo']),
+      status: json['status'] == null
+          ? TaskStatus.todo
+          : TaskStatus.fromJsonValue(json['status']),
+      priority: json['priority'] == null
+          ? TaskPriority.medium
+          : TaskPriority.fromJsonValue(json['priority']),
+      dueDate: safeNullableDateTime(json['dueDate']),
+      completedAt: safeNullableDateTime(json['completedAt']),
+      tags: safeStringList(json['tags']),
+      isArchived: safeBool(json['isArchived'], false),
+      createdAt: safeDateTime(json['createdAt']),
+      updatedAt: safeDateTime(json['updatedAt']),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$TaskModelToJson(this);
 

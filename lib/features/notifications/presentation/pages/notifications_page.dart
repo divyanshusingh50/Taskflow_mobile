@@ -44,15 +44,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   (IconData, Color) _styleFor(NotificationType type) {
     return switch (type) {
-      NotificationType.assigned =>
+      NotificationType.taskAssigned =>
         (Icons.assignment_ind_outlined, AppColors.secondary),
-      NotificationType.updated => (Icons.update, AppColors.primary),
-      NotificationType.completed =>
+      NotificationType.taskUpdated => (Icons.update, AppColors.primary),
+      NotificationType.taskCompleted =>
         (Icons.check_circle_outline, AppColors.completed),
-      NotificationType.comment =>
+      NotificationType.commentAdded =>
         (Icons.chat_bubble_outline, AppColors.priorityMedium),
-      NotificationType.projectInvite =>
+      NotificationType.projectMemberAdded =>
         (Icons.group_add_outlined, AppColors.primary),
+      NotificationType.projectMemberRemoved =>
+        (Icons.person_remove_outlined, AppColors.error),
       NotificationType.unknown =>
         (Icons.notifications_outlined, AppColors.todo),
     };

@@ -6,40 +6,19 @@ part of 'task_model.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-TaskModel _$TaskModelFromJson(Map<String, dynamic> json) => TaskModel(
-  id: json['_id'] as String,
-  title: json['title'] as String,
-  description: json['description'] as String?,
-  project: ProjectSummaryModel.fromJson(
-    json['project'] as Map<String, dynamic>,
-  ),
-  createdBy: UserSummaryModel.fromJson(
-    json['createdBy'] as Map<String, dynamic>,
-  ),
-  assignedTo: json['assignedTo'] == null
-      ? null
-      : UserSummaryModel.fromJson(json['assignedTo'] as Map<String, dynamic>),
-  status: json['status'] == null
-      ? TaskStatus.todo
-      : const TaskStatusConverter().fromJson(json['status'] as String?),
-  priority: json['priority'] == null
-      ? TaskPriority.medium
-      : const TaskPriorityConverter().fromJson(json['priority'] as String?),
-  dueDate: json['dueDate'] == null
-      ? null
-      : DateTime.parse(json['dueDate'] as String),
-  completedAt: json['completedAt'] == null
-      ? null
-      : DateTime.parse(json['completedAt'] as String),
-  tags:
-      (json['tags'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      const [],
-  isArchived: json['isArchived'] as bool? ?? false,
-  createdAt: DateTime.parse(json['createdAt'] as String),
-  updatedAt: DateTime.parse(json['updatedAt'] as String),
-);
+Map<String, dynamic> _$TaskRefModelToJson(TaskRefModel instance) =>
+    <String, dynamic>{
+      'stringify': instance.stringify,
+      'hashCode': instance.hashCode,
+      '_id': instance.id,
+      'title': instance.title,
+      'status': const TaskStatusConverter().toJson(instance.status),
+      'props': instance.props,
+    };
 
 Map<String, dynamic> _$TaskModelToJson(TaskModel instance) => <String, dynamic>{
+  'stringify': instance.stringify,
+  'hashCode': instance.hashCode,
   '_id': instance.id,
   'title': instance.title,
   'description': instance.description,
@@ -54,6 +33,8 @@ Map<String, dynamic> _$TaskModelToJson(TaskModel instance) => <String, dynamic>{
   'isArchived': instance.isArchived,
   'createdAt': instance.createdAt.toIso8601String(),
   'updatedAt': instance.updatedAt.toIso8601String(),
+  'isOverdue': instance.isOverdue,
+  'props': instance.props,
 };
 
 TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
@@ -64,10 +45,10 @@ TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
       assignedTo: json['assignedTo'] as String?,
       priority: json['priority'] == null
           ? TaskPriority.medium
-          : const TaskPriorityConverter().fromJson(json['priority'] as String?),
+          : const TaskPriorityConverter().fromJson(json['priority']),
       status: json['status'] == null
           ? TaskStatus.todo
-          : const TaskStatusConverter().fromJson(json['status'] as String?),
+          : const TaskStatusConverter().fromJson(json['status']),
       dueDate: json['dueDate'] == null
           ? null
           : DateTime.parse(json['dueDate'] as String),
@@ -95,10 +76,10 @@ TaskUpdateRequest _$TaskUpdateRequestFromJson(Map<String, dynamic> json) =>
       assignedTo: json['assignedTo'] as String?,
       priority: json['priority'] == null
           ? TaskPriority.medium
-          : const TaskPriorityConverter().fromJson(json['priority'] as String?),
+          : const TaskPriorityConverter().fromJson(json['priority']),
       status: json['status'] == null
           ? TaskStatus.todo
-          : const TaskStatusConverter().fromJson(json['status'] as String?),
+          : const TaskStatusConverter().fromJson(json['status']),
       dueDate: json['dueDate'] == null
           ? null
           : DateTime.parse(json['dueDate'] as String),
@@ -121,7 +102,7 @@ Map<String, dynamic> _$TaskUpdateRequestToJson(TaskUpdateRequest instance) =>
 UpdateTaskStatusRequest _$UpdateTaskStatusRequestFromJson(
   Map<String, dynamic> json,
 ) => UpdateTaskStatusRequest(
-  status: const TaskStatusConverter().fromJson(json['status'] as String?),
+  status: const TaskStatusConverter().fromJson(json['status']),
 );
 
 Map<String, dynamic> _$UpdateTaskStatusRequestToJson(

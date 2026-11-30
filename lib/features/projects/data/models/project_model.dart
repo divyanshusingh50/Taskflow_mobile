@@ -1,25 +1,65 @@
 import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/models/json_helpers.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 
 part 'project_model.g.dart';
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 @ProjectMemberRoleConverter()
 class ProjectMemberModel extends Equatable {
   const ProjectMemberModel({
     required this.user,
-    required this.role,
-    required this.joinedAt,
+    this.role = ProjectMemberRole.member,
+    this.joinedAt,
   });
 
   final UserSummaryModel user;
   final ProjectMemberRole role;
-  final DateTime joinedAt;
+  final DateTime? joinedAt;
 
-  factory ProjectMemberModel.fromJson(Map<String, dynamic> json) =>
-      _$ProjectMemberModelFromJson(json);
+  factory ProjectMemberModel.fromJson(Map<String, dynamic> json) {
+    // Supports both `{ user, role, joinedAt }` and direct `UserSummary` objects.
+    if (json.containsKey('user')) {
+      return ProjectMemberModel(
+        user: UserSummaryModel.fromDynamic(json['user']),
+        role: json['role'] == null
+            ? ProjectMemberRole.member
+            : ProjectMemberRole.fromJsonValue(json['role']),
+        joinedAt: safeNullableDateTime(json['joinedAt']),
+      );
+    }
+    return ProjectMemberModel(
+      user: UserSummaryModel.fromJson(json),
+      role: ProjectMemberRole.member,
+      joinedAt: safeNullableDateTime(json['joinedAt']),
+    );
+  }
+
+  /// Handles `string | UserSummary | { user, role, joinedAt } | null`.
+  static ProjectMemberModel? fromDynamic(dynamic value) {
+    if (value == null) return null;
+    if (value is String) {
+      if (value.isEmpty) return null;
+      return ProjectMemberModel(
+        user: UserSummaryModel(id: value, name: 'Member', email: ''),
+        role: ProjectMemberRole.member,
+      );
+    }
+    if (value is Map) {
+      return ProjectMemberModel.fromJson(safeMap(value));
+    }
+    return null;
+  }
+
+  static List<ProjectMemberModel> fromDynamicList(dynamic value) {
+    if (value is! List) return const [];
+    return value
+        .map(fromDynamic)
+        .whereType<ProjectMemberModel>()
+        .toList();
+  }
 
   Map<String, dynamic> toJson() => _$ProjectMemberModelToJson(this);
 
@@ -27,7 +67,7 @@ class ProjectMemberModel extends Equatable {
   List<Object?> get props => [user, role, joinedAt];
 }
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 @ProjectStatusConverter()
 @ProjectMemberRoleConverter()
 class ProjectModel extends Equatable {
@@ -84,8 +124,24 @@ class ProjectModel extends Equatable {
         status: status,
       );
 
-  factory ProjectModel.fromJson(Map<String, dynamic> json) =>
-      _$ProjectModelFromJson(json);
+  factory ProjectModel.fromJson(Map<String, dynamic> json) {
+    return ProjectModel(
+      id: readEntityId(json),
+      name: safeString(json['name'], 'Untitled Project'),
+      description: safeNullableString(json['description']),
+      owner: UserSummaryModel.fromDynamic(json['owner']),
+      members: ProjectMemberModel.fromDynamicList(json['members']),
+      color: safeNullableString(json['color']) ?? '#3B82F6',
+      status: json['status'] == null
+          ? ProjectStatus.active
+          : ProjectStatus.fromJsonValue(json['status']),
+      taskCount: safeNullableInt(json['taskCount']),
+      completedTaskCount: safeNullableInt(json['completedTaskCount']),
+      progress: safeNullableDouble(json['progress']),
+      createdAt: safeDateTime(json['createdAt']),
+      updatedAt: safeDateTime(json['updatedAt']),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$ProjectModelToJson(this);
 
@@ -106,7 +162,7 @@ class ProjectModel extends Equatable {
       ];
 }
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 @ProjectStatusConverter()
 class ProjectSummaryModel extends Equatable {
   const ProjectSummaryModel({
@@ -122,8 +178,35 @@ class ProjectSummaryModel extends Equatable {
   final String? color;
   final ProjectStatus status;
 
-  factory ProjectSummaryModel.fromJson(Map<String, dynamic> json) =>
-      _$ProjectSummaryModelFromJson(json);
+  factory ProjectSummaryModel.fromJson(Map<String, dynamic> json) {
+    return ProjectSummaryModel(
+      id: readEntityId(json),
+      name: safeString(json['name'], 'Project'),
+      color: safeNullableString(json['color']) ?? '#3B82F6',
+      status: json['status'] == null
+          ? ProjectStatus.active
+          : ProjectStatus.fromJsonValue(json['status']),
+    );
+  }
+
+  /// Handles `string | ProjectSummary | null` from Mongoose responses.
+  factory ProjectSummaryModel.fromDynamic(dynamic value) {
+    if (value is String) {
+      return ProjectSummaryModel(
+        id: value,
+        name: 'Project',
+        color: '#3B82F6',
+      );
+    }
+    if (value is Map) {
+      return ProjectSummaryModel.fromJson(safeMap(value));
+    }
+    return const ProjectSummaryModel(
+      id: '',
+      name: 'Project',
+      color: '#3B82F6',
+    );
+  }
 
   Map<String, dynamic> toJson() => _$ProjectSummaryModelToJson(this);
 

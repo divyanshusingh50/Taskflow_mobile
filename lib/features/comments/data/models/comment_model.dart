@@ -2,14 +2,16 @@ import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:taskflow_mobile/core/models/json_helpers.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
+import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 
 part 'comment_model.g.dart';
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 class CommentModel extends Equatable {
   const CommentModel({
     required this.id,
     required this.taskId,
+    this.taskRef,
     required this.user,
     required this.message,
     this.isEdited = false,
@@ -19,16 +21,29 @@ class CommentModel extends Equatable {
 
   @JsonKey(name: '_id')
   final String id;
-  @JsonKey(name: 'task', readValue: readObjectId)
+  @JsonKey(name: 'task')
   final String taskId;
+  @JsonKey(includeToJson: false)
+  final TaskRefModel? taskRef;
   final UserSummaryModel user;
   final String message;
   final bool isEdited;
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  factory CommentModel.fromJson(Map<String, dynamic> json) =>
-      _$CommentModelFromJson(json);
+  factory CommentModel.fromJson(Map<String, dynamic> json) {
+    final rawTask = json['task'];
+    return CommentModel(
+      id: readEntityId(json),
+      taskId: readRefId(rawTask) ?? '',
+      taskRef: rawTask is Map ? TaskRefModel.fromDynamic(rawTask) : null,
+      user: UserSummaryModel.fromDynamic(json['user']),
+      message: safeString(json['message']),
+      isEdited: safeBool(json['isEdited'], false),
+      createdAt: safeDateTime(json['createdAt']),
+      updatedAt: safeDateTime(json['updatedAt']),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$CommentModelToJson(this);
 
@@ -36,6 +51,7 @@ class CommentModel extends Equatable {
   List<Object?> get props => [
         id,
         taskId,
+        taskRef,
         user,
         message,
         isEdited,

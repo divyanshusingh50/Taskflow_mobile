@@ -6,18 +6,10 @@ part of 'comment_model.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-CommentModel _$CommentModelFromJson(Map<String, dynamic> json) => CommentModel(
-  id: json['_id'] as String,
-  taskId: readObjectId(json, 'task') as String,
-  user: UserSummaryModel.fromJson(json['user'] as Map<String, dynamic>),
-  message: json['message'] as String,
-  isEdited: json['isEdited'] as bool? ?? false,
-  createdAt: DateTime.parse(json['createdAt'] as String),
-  updatedAt: DateTime.parse(json['updatedAt'] as String),
-);
-
 Map<String, dynamic> _$CommentModelToJson(CommentModel instance) =>
     <String, dynamic>{
+      'stringify': instance.stringify,
+      'hashCode': instance.hashCode,
       '_id': instance.id,
       'task': instance.taskId,
       'user': instance.user,
@@ -25,6 +17,7 @@ Map<String, dynamic> _$CommentModelToJson(CommentModel instance) =>
       'isEdited': instance.isEdited,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
+      'props': instance.props,
     };
 
 CreateCommentRequest _$CreateCommentRequestFromJson(

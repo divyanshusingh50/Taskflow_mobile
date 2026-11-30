@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
+import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/comments/data/models/comment_model.dart';
 import 'package:taskflow_mobile/features/dashboard/data/models/dashboard_models.dart';
@@ -9,59 +10,62 @@ import 'package:taskflow_mobile/features/projects/data/models/project_model.dart
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 
 void main() {
-  group('Model JSON serialization', () {
-    test('parses AuthResponseModel and UserModel without password fields', () {
-      final json = {
-        'accessToken': 'jwt-token-123',
+  group('Model JSON serialization (model_guide.md + null safety)', () {
+    test('parses AuthResponseModel with accessToken or token and empty profileImage', () {
+      final auth = AuthResponseModel.fromJson({
+        'token': 'signup-jwt-123',
         'user': {
-          '_id': 'u1',
-          'name': 'Alex Morgan',
-          'email': 'alex@example.com',
-          'profileImage': null,
+          '_id': '674b1a2c9f1b2c0012345678',
+          'name': 'Aarav Sharma',
+          'email': 'aarav@example.com',
+          'profileImage': '',
           'role': 'user',
           'isActive': true,
-          'createdAt': '2026-11-30T09:00:00.000Z',
-          'updatedAt': '2026-11-30T09:00:00.000Z',
+          'createdAt': '2026-11-30T13:30:00.000Z',
+          'updatedAt': '2026-11-30T13:30:00.000Z',
         },
-      };
+      });
 
-      final auth = AuthResponseModel.fromJson(json);
-      expect(auth.accessToken, 'jwt-token-123');
-      expect(auth.user.id, 'u1');
+      expect(auth.accessToken, 'signup-jwt-123');
+      expect(auth.user.id, '674b1a2c9f1b2c0012345678');
+      expect(auth.user.profileImage, isNull);
       expect(auth.user.role, UserRole.user);
       expect(auth.user.toJson().containsKey('passwordHash'), isFalse);
     });
 
-    test('parses TaskModel with safe enum fallback for unknown values', () {
-      final json = {
-        '_id': 't1',
-        'title': 'Build login',
-        'description': 'Form and validation',
-        'project': {
-          '_id': 'p1',
-          'name': 'Mobile Revamp',
-          'color': '#4F7DF3',
-          'status': 'active',
-        },
-        'createdBy': {
-          '_id': 'u1',
-          'name': 'Alex Morgan',
-          'email': 'alex@example.com',
-        },
+    test('parses TaskModel with Completed enum, string refs, and null fields', () {
+      final task = TaskModel.fromJson({
+        '_id': '674b1c059f1b2c0012345690',
+        'title': 'Build task status badge',
+        'description': null,
+        'project': '674b1b109f1b2c0012345680',
+        'createdBy': '674b1a2c9f1b2c0012345678',
         'assignedTo': null,
-        'status': 'unexpected_status',
-        'priority': 'high',
-        'tags': ['flutter', 'auth'],
-        'isArchived': false,
-        'createdAt': '2026-11-30T09:00:00.000Z',
-        'updatedAt': '2026-11-30T09:00:00.000Z',
-      };
+        'status': 'Completed',
+        'priority': null,
+        'dueDate': null,
+        'completedAt': null,
+        'tags': null,
+        'isArchived': null,
+        'createdAt': null,
+        'updatedAt': null,
+      });
 
-      final task = TaskModel.fromJson(json);
-      expect(task.id, 't1');
-      expect(task.status, TaskStatus.unknown);
-      expect(task.priority, TaskPriority.high);
-      expect(task.tags, ['flutter', 'auth']);
+      expect(task.id, '674b1c059f1b2c0012345690');
+      expect(task.project.id, '674b1b109f1b2c0012345680');
+      expect(task.createdBy.id, '674b1a2c9f1b2c0012345678');
+      expect(task.assignedTo, isNull);
+      expect(task.status, TaskStatus.completed);
+      expect(task.status.apiValue, 'Completed');
+      expect(task.priority, TaskPriority.medium);
+      expect(task.tags, isEmpty);
+      expect(task.isArchived, isFalse);
+
+      final unknownStatusTask = TaskModel.fromJson({
+        '_id': 't2',
+        'status': 'unexpected_status',
+      });
+      expect(unknownStatusTask.status, TaskStatus.unknown);
     });
 
     test('AssignTaskRequest explicitly serializes null assignedTo', () {
@@ -71,34 +75,103 @@ void main() {
       expect(map['assignedTo'], isNull);
     });
 
-    test('parses CommentModel and NotificationModel with populated or string refs', () {
+    test('parses ProjectModel with UserSummary[] or string[] members', () {
+      final populated = ProjectModel.fromJson({
+        '_id': '674b1b109f1b2c0012345680',
+        'name': 'TaskFlow Web App',
+        'description': 'Frontend and API integration',
+        'owner': {
+          '_id': 'u1',
+          'name': 'Aarav Sharma',
+          'email': 'aarav@example.com',
+          'profileImage': '',
+        },
+        'members': [
+          {
+            '_id': 'u2',
+            'name': 'Priya Verma',
+            'email': 'priya@example.com',
+            'profileImage': '',
+          },
+        ],
+        'color': null,
+        'status': 'active',
+      });
+
+      expect(populated.owner.id, 'u1');
+      expect(populated.members.length, 1);
+      expect(populated.members.first.user.name, 'Priya Verma');
+      expect(populated.members.first.joinedAt, isNull);
+      expect(populated.color, '#3B82F6');
+
+      final unpopulated = ProjectModel.fromJson({
+        '_id': 'p2',
+        'name': 'Unpopulated',
+        'owner': 'u1',
+        'members': ['u1', 'u2'],
+      });
+      expect(unpopulated.owner.id, 'u1');
+      expect(unpopulated.members.map((m) => m.user.id).toList(), ['u1', 'u2']);
+    });
+
+    test('parses CommentModel, NotificationModel, and ActivityLogModel per model_guide.md', () {
       final comment = CommentModel.fromJson({
         '_id': 'c1',
-        'task': {'_id': 't1', 'title': 'Task'},
+        'task': {'_id': 't1', 'title': 'Task', 'status': 'todo'},
         'user': {
           '_id': 'u1',
-          'name': 'Alex',
-          'email': 'alex@example.com',
+          'name': 'Priya Verma',
+          'email': 'priya@example.com',
         },
         'message': 'Ready for review',
-        'isEdited': false,
-        'createdAt': '2026-11-30T09:00:00.000Z',
-        'updatedAt': '2026-11-30T09:00:00.000Z',
       });
       expect(comment.taskId, 't1');
+      expect(comment.taskRef?.title, 'Task');
 
       final notification = NotificationModel.fromJson({
         '_id': 'n1',
-        'task': 't1',
-        'project': 'p1',
-        'type': 'projectInvite',
-        'message': 'You were added to Mobile Revamp',
+        'recipient': 'u2',
+        'sender': {
+          '_id': 'u1',
+          'name': 'Aarav',
+          'email': 'aarav@example.com',
+        },
+        'task': {'_id': 't1', 'title': 'Build badge', 'status': 'inProgress'},
+        'project': {'_id': 'p1', 'name': 'Web App', 'color': '#3B82F6', 'status': 'active'},
+        'type': 'task_assigned',
+        'message': 'Aarav assigned you',
         'isRead': false,
-        'createdAt': '2026-11-30T09:00:00.000Z',
+        'readAt': null,
       });
+      expect(notification.recipient?.id, 'u2');
       expect(notification.taskId, 't1');
+      expect(notification.taskRef?.status, TaskStatus.inProgress);
       expect(notification.projectId, 'p1');
-      expect(notification.type, NotificationType.projectInvite);
+      expect(notification.type, NotificationType.taskAssigned);
+
+      final activity = ActivityLogModel.fromJson({
+        '_id': 'a1',
+        'user': 'u2',
+        'project': 'p1',
+        'task': 't1',
+        'action': 'status_changed',
+        'entityType': 'task',
+        'description': 'Changed task status',
+        'metadata': {'previousStatus': 'todo', 'newStatus': 'inProgress'},
+      });
+      expect(activity.action, ActivityAction.statusChanged);
+      expect(activity.entityType, ActivityEntityType.task);
+      expect(activity.metadata['newStatus'], 'inProgress');
+    });
+
+    test('handles completely empty/null maps without throwing TypeError', () {
+      expect(() => UserModel.fromJson(const {}), returnsNormally);
+      expect(() => ProjectModel.fromJson(const {}), returnsNormally);
+      expect(() => TaskModel.fromJson(const {}), returnsNormally);
+      expect(() => CommentModel.fromJson(const {}), returnsNormally);
+      expect(() => NotificationModel.fromJson(const {}), returnsNormally);
+      expect(() => ActivityLogModel.fromJson(const {}), returnsNormally);
+      expect(() => DashboardSummaryModel.fromJson(const {}), returnsNormally);
     });
 
     test('parses paginated ProjectModel list and DashboardSummaryModel', () {
@@ -118,8 +191,6 @@ void main() {
               'status': 'active',
               'taskCount': 10,
               'completedTaskCount': 5,
-              'createdAt': '2026-11-30T09:00:00.000Z',
-              'updatedAt': '2026-11-30T09:00:00.000Z',
             },
           ],
           'meta': {'page': 1, 'limit': 20, 'total': 1, 'totalPages': 1},
@@ -139,16 +210,10 @@ void main() {
         'completionRate': 47.6,
         'statusDistribution': [
           {'label': 'To do', 'count': 12},
-          {'label': 'In progress', 'count': 10},
-          {'label': 'Completed', 'count': 20},
         ],
-        'priorityDistribution': [],
-        'recentProjects': [],
-        'upcomingTasks': [],
-        'recentActivities': [],
       });
       expect(summary.hasChartData, isTrue);
-      expect(summary.statusDistribution.length, 3);
+      expect(summary.statusDistribution.length, 1);
     });
   });
 }

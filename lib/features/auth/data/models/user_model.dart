@@ -1,10 +1,11 @@
 import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/models/json_helpers.dart';
 
 part 'user_model.g.dart';
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 @UserRoleConverter()
 class UserModel extends Equatable {
   const UserModel({
@@ -35,8 +36,20 @@ class UserModel extends Equatable {
         profileImage: profileImage,
       );
 
-  factory UserModel.fromJson(Map<String, dynamic> json) =>
-      _$UserModelFromJson(json);
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    return UserModel(
+      id: readEntityId(json),
+      name: safeString(json['name']),
+      email: safeString(json['email']),
+      profileImage: safeNullableString(json['profileImage']),
+      role: json['role'] == null
+          ? UserRole.user
+          : UserRole.fromJsonValue(json['role']),
+      isActive: safeBool(json['isActive'], true),
+      createdAt: safeDateTime(json['createdAt']),
+      updatedAt: safeNullableDateTime(json['updatedAt']),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$UserModelToJson(this);
 
@@ -53,7 +66,7 @@ class UserModel extends Equatable {
       ];
 }
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 class UserSummaryModel extends Equatable {
   const UserSummaryModel({
     required this.id,
@@ -68,8 +81,33 @@ class UserSummaryModel extends Equatable {
   final String email;
   final String? profileImage;
 
-  factory UserSummaryModel.fromJson(Map<String, dynamic> json) =>
-      _$UserSummaryModelFromJson(json);
+  factory UserSummaryModel.fromJson(Map<String, dynamic> json) {
+    return UserSummaryModel(
+      id: readEntityId(json),
+      name: safeString(json['name'], 'Unknown User'),
+      email: safeString(json['email']),
+      profileImage: safeNullableString(json['profileImage']),
+    );
+  }
+
+  /// Handles `string | UserSummary | null` from Mongoose responses.
+  factory UserSummaryModel.fromDynamic(dynamic value) {
+    if (value is String) {
+      return UserSummaryModel(
+        id: value,
+        name: 'User',
+        email: '',
+      );
+    }
+    if (value is Map) {
+      return UserSummaryModel.fromJson(safeMap(value));
+    }
+    return const UserSummaryModel(
+      id: '',
+      name: 'Unknown User',
+      email: '',
+    );
+  }
 
   Map<String, dynamic> toJson() => _$UserSummaryModelToJson(this);
 
@@ -77,7 +115,7 @@ class UserSummaryModel extends Equatable {
   List<Object?> get props => [id, name, email, profileImage];
 }
 
-@JsonSerializable()
+@JsonSerializable(createFactory: false)
 class AuthResponseModel extends Equatable {
   const AuthResponseModel({
     required this.accessToken,
@@ -87,8 +125,12 @@ class AuthResponseModel extends Equatable {
   final String accessToken;
   final UserModel user;
 
-  factory AuthResponseModel.fromJson(Map<String, dynamic> json) =>
-      _$AuthResponseModelFromJson(json);
+  factory AuthResponseModel.fromJson(Map<String, dynamic> json) {
+    return AuthResponseModel(
+      accessToken: safeString(json['accessToken'] ?? json['token']),
+      user: UserModel.fromJson(safeMap(json['user'])),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$AuthResponseModelToJson(this);
 

@@ -58,7 +58,9 @@ class MemberTile extends StatelessWidget {
         ],
       ),
       subtitle: Text(
-        '${member.user.email} • Joined ${DateFormatter.formatDate(member.joinedAt)}',
+        member.joinedAt != null
+            ? '${member.user.email} • Joined ${DateFormatter.formatDate(member.joinedAt)}'
+            : member.user.email,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

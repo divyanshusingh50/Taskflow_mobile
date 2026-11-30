@@ -72,6 +72,7 @@ class _ActivityPageState extends State<ActivityPage> {
                     ...[
                       ActivityAction.created,
                       ActivityAction.updated,
+                      ActivityAction.statusChanged,
                       ActivityAction.completed,
                       ActivityAction.assigned,
                       ActivityAction.commented,

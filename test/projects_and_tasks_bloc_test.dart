@@ -232,7 +232,7 @@ void main() {
       build: () {
         final unread = NotificationModel(
           id: 'n1',
-          type: NotificationType.assigned,
+          type: NotificationType.taskAssigned,
           message: 'Task assigned',
           isRead: false,
           createdAt: DateTime.utc(2026, 11, 30),
