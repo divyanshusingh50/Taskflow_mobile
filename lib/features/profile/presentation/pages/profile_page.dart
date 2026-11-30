@@ -66,11 +66,33 @@ class _ProfilePageState extends State<ProfilePage> {
         );
   }
 
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Log out'),
+        content: const Text('Are you sure you want to log out of TaskFlow?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Log out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      context.read<AuthBloc>().add(const LogoutRequested());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = context.watch<AuthBloc>().state;
-    final cachedUser =
-        authState is AuthAuthenticated ? authState.user : null;
+    final cachedUser = authState is AuthAuthenticated ? authState.user : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -130,7 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
               context.read<ProfileBloc>().add(const ProfileRequested());
             },
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               children: [
                 Card(
                   child: Padding(
@@ -143,13 +165,15 @@ class _ProfilePageState extends State<ProfilePage> {
                             UserAvatar(
                               name: user.name,
                               imageUrl: user.profileImage,
-                              radius: 42,
+                              radius: 40,
                             ),
                             if (_isEditing)
                               IconButton.filled(
                                 onPressed: _pickImage,
-                                icon: const Icon(Icons.camera_alt_outlined,
-                                    size: 18),
+                                icon: const Icon(
+                                  Icons.camera_alt_outlined,
+                                  size: 18,
+                                ),
                               ),
                           ],
                         ),
@@ -164,32 +188,18 @@ class _ProfilePageState extends State<ProfilePage> {
                         const SizedBox(height: 4),
                         Text(
                           user.email,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
-                        const SizedBox(height: 10),
-                        Chip(
-                          label: Text(
-                            'Role: ${user.role.name.toUpperCase()}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         Text(
-                          'Joined ${DateFormatter.formatDate(user.createdAt)}',
+                          'Member since ${DateFormatter.formatDate(user.createdAt)}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 if (_isEditing)
                   Card(
                     child: Padding(
@@ -206,7 +216,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   .titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 14),
                             AppTextField(
                               controller: _nameController,
                               label: 'Full name',
@@ -230,7 +240,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     onPressed: state.status ==
                                             ProfileStatus.submitting
                                         ? null
-                                        : () => setState(() => _isEditing = false),
+                                        : () => setState(
+                                              () => _isEditing = false,
+                                            ),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -250,29 +262,55 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   )
                 else
-                  PrimaryButton(
-                    label: 'Edit Profile',
-                    icon: Icons.edit_outlined,
+                  FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryLight,
+                      foregroundColor: AppColors.primary,
+                      minimumSize: const Size.fromHeight(46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                     onPressed: () => setState(() => _isEditing = true),
+                    child: const Text(
+                      'Edit profile',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Card(
                   child: Column(
                     children: [
                       ListTile(
-                        leading: const Icon(Icons.history),
-                        title: const Text('Activity Log'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push(RoutePaths.activity),
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
                         leading: const Icon(Icons.settings_outlined),
-                        title: const Text('Settings & Password'),
+                        title: const Text('Settings'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push(RoutePaths.settings),
                       ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.history),
+                        title: const Text('Activity history'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push(RoutePaths.activity),
+                      ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.errorLight,
+                    foregroundColor: AppColors.error,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: _confirmLogout,
+                  child: const Text(
+                    'Log out',
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

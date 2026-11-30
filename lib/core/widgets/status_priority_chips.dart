@@ -19,12 +19,6 @@ class StatusChip extends StatelessWidget {
     return _LabelPill(
       label: status.label,
       color: color,
-      icon: switch (status) {
-        TaskStatus.todo => Icons.radio_button_unchecked,
-        TaskStatus.inProgress => Icons.timelapse,
-        TaskStatus.completed => Icons.check_circle_outline,
-        TaskStatus.unknown => Icons.help_outline,
-      },
     );
   }
 }
@@ -46,7 +40,6 @@ class PriorityChip extends StatelessWidget {
     return _LabelPill(
       label: priority.label,
       color: color,
-      icon: Icons.flag_outlined,
     );
   }
 }
@@ -55,12 +48,10 @@ class _LabelPill extends StatelessWidget {
   const _LabelPill({
     required this.label,
     required this.color,
-    required this.icon,
   });
 
   final String label;
   final Color color;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -68,23 +59,15 @@ class _LabelPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

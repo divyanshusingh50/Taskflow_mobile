@@ -124,13 +124,13 @@ void main() {
       );
     });
 
-    test('redirects authenticated user from /login to /dashboard', () {
+    test('redirects authenticated user from /login to /projects', () {
       expect(
         AppRouter.evaluateRedirect(
           AuthAuthenticated(testUser),
           RoutePaths.login,
         ),
-        RoutePaths.dashboard,
+        RoutePaths.projects,
       );
     });
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/color_utils.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 
@@ -18,54 +19,76 @@ class ProjectCard extends StatelessWidget {
     final swatch = ColorUtils.fromHex(project.color);
     final progress = project.computedProgress;
     final theme = Theme.of(context);
+    final letter =
+        project.name.trim().isNotEmpty ? project.name.trim()[0].toUpperCase() : 'P';
+    final isArchived = project.status == ProjectStatus.archived;
 
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    width: 14,
-                    height: 14,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: swatch,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
+                    alignment: Alignment.center,
                     child: Text(
-                      project.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
+                      letter,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          project.name,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          project.taskCount != null
+                              ? '${project.members.length} members • ${project.taskCount} tasks'
+                              : '${project.members.length} members',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                   ),
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: project.status == ProjectStatus.archived
-                          ? Colors.grey.withValues(alpha: 0.16)
-                          : swatch.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
+                      color: isArchived
+                          ? Colors.grey.withValues(alpha: 0.14)
+                          : AppColors.successLight,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       project.status.label,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: project.status == ProjectStatus.archived
-                            ? Colors.grey
-                            : swatch,
+                        color: isArchived ? AppColors.todo : AppColors.completed,
                       ),
                     ),
                   ),
@@ -73,49 +96,37 @@ class ProjectCard extends StatelessWidget {
               ),
               if (project.description != null &&
                   project.description!.trim().isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   project.description!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.bodySmall,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Icon(
-                    Icons.group_outlined,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${project.members.length} members',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const Spacer(),
-                  if (project.taskCount != null)
+              if (project.taskCount != null || project.progress != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 6,
+                          color: swatch,
+                          backgroundColor: AppColors.borderLight,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     Text(
-                      '${project.completedTaskCount ?? 0}/${project.taskCount} tasks',
+                      '${(progress * 100).round()}%',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                ],
-              ),
-              if (project.taskCount != null || project.progress != null) ...[
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 6,
-                    color: swatch,
-                    backgroundColor: swatch.withValues(alpha: 0.14),
-                  ),
+                  ],
                 ),
               ],
             ],

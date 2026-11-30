@@ -104,20 +104,24 @@ class _TasksPageState extends State<TasksPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final created = await context.push<bool>(RoutePaths.createTask);
-          if (created == true && context.mounted) {
-            context.read<TasksBloc>().add(const TasksRequested(refresh: true));
-          }
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('New Task'),
+      floatingActionButton: SizedBox(
+        width: 52,
+        height: 52,
+        child: FloatingActionButton(
+          tooltip: 'New Task',
+          onPressed: () async {
+            final created = await context.push<bool>(RoutePaths.createTask);
+            if (created == true && context.mounted) {
+              context.read<TasksBloc>().add(const TasksRequested(refresh: true));
+            }
+          },
+          child: const Icon(Icons.add),
+        ),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: SearchField(
               controller: _searchController,
               hint: 'Search tasks...',
@@ -141,7 +145,7 @@ class _TasksPageState extends State<TasksPage> {
                     ),
                     const SizedBox(width: 8),
                     _QuickTabChip(
-                      label: 'To do',
+                      label: 'To Do',
                       selected: state.quickTab == TaskQuickTab.todo,
                       onSelected: () => context
                           .read<TasksBloc>()
@@ -149,7 +153,7 @@ class _TasksPageState extends State<TasksPage> {
                     ),
                     const SizedBox(width: 8),
                     _QuickTabChip(
-                      label: 'In progress',
+                      label: 'In Progress',
                       selected: state.quickTab == TaskQuickTab.inProgress,
                       onSelected: () => context.read<TasksBloc>().add(
                             const TasksQuickTabChanged(TaskQuickTab.inProgress),
@@ -157,7 +161,7 @@ class _TasksPageState extends State<TasksPage> {
                     ),
                     const SizedBox(width: 8),
                     _QuickTabChip(
-                      label: 'Completed',
+                      label: 'Done',
                       selected: state.quickTab == TaskQuickTab.completed,
                       onSelected: () => context.read<TasksBloc>().add(
                             const TasksQuickTabChanged(TaskQuickTab.completed),
@@ -285,6 +289,7 @@ class _QuickTabChip extends StatelessWidget {
     return FilterChip(
       label: Text(label),
       selected: selected,
+      showCheckmark: false,
       onSelected: (_) => onSelected(),
     );
   }

@@ -7,6 +7,9 @@ import 'package:taskflow_mobile/app/route_paths.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
+import 'package:taskflow_mobile/core/widgets/user_avatar.dart';
+import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:taskflow_mobile/features/notifications/presentation/bloc/notifications_bloc.dart';
 import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_bloc.dart';
 import 'package:taskflow_mobile/features/projects/presentation/widgets/project_card.dart';
 
@@ -29,6 +32,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
     if (bloc.state.status == ProjectsLoadStatus.initial) {
       bloc.add(const ProjectsRequested());
     }
+    context
+        .read<NotificationsBloc>()
+        .add(const NotificationUnreadCountRequested());
     _scrollController.addListener(_onScroll);
   }
 
@@ -58,19 +64,39 @@ class _ProjectsPageState extends State<ProjectsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthBloc>().currentUser;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Projects'),
+        actions: [
+          if (user != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: GestureDetector(
+                onTap: () => context.go(RoutePaths.profile),
+                child: UserAvatar(
+                  name: user.name,
+                  imageUrl: user.profileImage,
+                  radius: 17,
+                ),
+              ),
+            ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(RoutePaths.createProject),
-        icon: const Icon(Icons.add),
-        label: const Text('New Project'),
+      floatingActionButton: SizedBox(
+        width: 52,
+        height: 52,
+        child: FloatingActionButton(
+          tooltip: 'New Project',
+          onPressed: () => context.push(RoutePaths.createProject),
+          child: const Icon(Icons.add),
+        ),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: SearchField(
               controller: _searchController,
               hint: 'Search projects...',
@@ -86,8 +112,18 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 child: Row(
                   children: [
                     FilterChip(
+                      label: const Text('All'),
+                      selected: state.statusFilter == null,
+                      showCheckmark: false,
+                      onSelected: (_) => context.read<ProjectsBloc>().add(
+                            const ProjectsStatusFilterChanged(null),
+                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilterChip(
                       label: const Text('Active'),
                       selected: state.statusFilter == ProjectStatus.active,
+                      showCheckmark: false,
                       onSelected: (_) => context.read<ProjectsBloc>().add(
                             const ProjectsStatusFilterChanged(
                               ProjectStatus.active,
@@ -98,18 +134,11 @@ class _ProjectsPageState extends State<ProjectsPage> {
                     FilterChip(
                       label: const Text('Archived'),
                       selected: state.statusFilter == ProjectStatus.archived,
+                      showCheckmark: false,
                       onSelected: (_) => context.read<ProjectsBloc>().add(
                             const ProjectsStatusFilterChanged(
                               ProjectStatus.archived,
                             ),
-                          ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: const Text('All'),
-                      selected: state.statusFilter == null,
-                      onSelected: (_) => context.read<ProjectsBloc>().add(
-                            const ProjectsStatusFilterChanged(null),
                           ),
                     ),
                   ],

@@ -43,8 +43,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Sign out'),
-        content: const Text('Are you sure you want to sign out of TaskFlow?'),
+        title: const Text('Log out'),
+        content: const Text('Are you sure you want to log out of TaskFlow?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -52,7 +52,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sign out'),
+            child: const Text('Log out'),
           ),
         ],
       ),
@@ -90,40 +90,40 @@ class _SettingsPageState extends State<SettingsPage> {
           final isSubmitting =
               state.actionStatus == SettingsActionStatus.submitting;
           return ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               Text(
-                'Appearance',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                'APPEARANCE',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.6,
+                    ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
                     children: [
-                      const Text('Theme mode'),
-                      const SizedBox(height: 12),
+                      const Text(
+                        'Theme',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const Spacer(),
                       SegmentedButton<ThemeMode>(
+                        showSelectedIcon: false,
                         segments: const [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            label: Text('System'),
-                            icon: Icon(Icons.brightness_auto_outlined),
-                          ),
                           ButtonSegment(
                             value: ThemeMode.light,
                             label: Text('Light'),
-                            icon: Icon(Icons.light_mode_outlined),
                           ),
                           ButtonSegment(
                             value: ThemeMode.dark,
                             label: Text('Dark'),
-                            icon: Icon(Icons.dark_mode_outlined),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            label: Text('Auto'),
                           ),
                         ],
                         selected: {state.themeMode},
@@ -137,15 +137,15 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Text(
-                'Security',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                'ACCOUNT',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.6,
+                    ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -155,7 +155,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
-                          'Change Password',
+                          'Change password',
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 12),
@@ -190,7 +190,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         const SizedBox(height: 16),
                         PrimaryButton(
-                          label: 'Update Password',
+                          label: 'Update password',
                           isLoading: isSubmitting,
                           onPressed: _changePassword,
                         ),
@@ -199,12 +199,28 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              SecondaryButton(
-                label: 'Sign Out',
-                icon: Icons.logout,
-                color: AppColors.error,
+              const SizedBox(height: 20),
+              FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.errorLight,
+                  foregroundColor: AppColors.error,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
                 onPressed: _confirmLogout,
+                child: const Text(
+                  'Log out',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
+                  'TaskFlow v1.0.0',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ],
           );

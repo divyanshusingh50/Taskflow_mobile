@@ -25,6 +25,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _confirmController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _acceptedTerms = true;
 
   @override
   void dispose() {
@@ -35,8 +36,26 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
+  int _passwordScore(String password) {
+    if (password.isEmpty) return 0;
+    var score = 0;
+    if (password.length >= 8) score++;
+    if (RegExp(r'[A-Z]').hasMatch(password)) score++;
+    if (RegExp(r'[0-9]').hasMatch(password)) score++;
+    if (RegExp(r'[^A-Za-z0-9]').hasMatch(password)) score++;
+    return score.clamp(1, 4);
+  }
+
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_acceptedTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please agree to the Terms & Privacy Policy'),
+        ),
+      );
+      return;
+    }
     context.read<AuthBloc>().add(
           RegistrationSubmitted(
             name: _nameController.text.trim(),
@@ -80,6 +99,21 @@ class _RegisterPageState extends State<RegisterPage> {
               return null;
             }
 
+            final score = _passwordScore(_passwordController.text);
+            final strengthColor = switch (score) {
+              1 => AppColors.error,
+              2 => AppColors.warning,
+              3 || 4 => AppColors.success,
+              _ => AppColors.borderLight,
+            };
+            final strengthLabel = switch (score) {
+              1 => 'Weak • min 8 chars',
+              2 => 'Fair • add number or uppercase',
+              3 => 'Good • min 8 chars, 1 number',
+              4 => 'Strong password',
+              _ => 'Use at least 8 characters',
+            };
+
             return Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
@@ -91,25 +125,12 @@ class _RegisterPageState extends State<RegisterPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'Join TaskFlow',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Collaborate on projects, assign tasks, and track progress.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                          'Join TaskFlow and start organizing',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
                               ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                         AppTextField(
                           controller: _nameController,
                           label: 'Full name',
@@ -124,7 +145,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         AppTextField(
                           controller: _emailController,
                           label: 'Email',
-                          hint: 'alex@example.com',
+                          hint: 'name@company.com',
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           prefixIcon: const Icon(Icons.email_outlined),
@@ -149,12 +170,36 @@ class _RegisterPageState extends State<RegisterPage> {
                               () => _obscurePassword = !_obscurePassword,
                             ),
                           ),
+                          onChanged: (_) => setState(() {}),
                           validator: (v) =>
                               Validators.password(v) ??
                               backendError('password'),
                           enabled: !isSubmitting,
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: List.generate(4, (idx) {
+                            final active = idx < score;
+                            return Expanded(
+                              child: Container(
+                                height: 4,
+                                margin: EdgeInsets.only(right: idx < 3 ? 6 : 0),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? strengthColor
+                                      : AppColors.borderLight,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          strengthLabel,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 14),
                         AppTextField(
                           controller: _confirmController,
                           label: 'Confirm password',
@@ -177,7 +222,22 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           enabled: !isSubmitting,
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 10),
+                        CheckboxListTile(
+                          value: _acceptedTerms,
+                          onChanged: isSubmitting
+                              ? null
+                              : (v) => setState(
+                                    () => _acceptedTerms = v ?? false,
+                                  ),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text(
+                            'I agree to the Terms & Privacy Policy',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                         PrimaryButton(
                           label: 'Create account',
                           isLoading: isSubmitting,

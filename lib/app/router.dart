@@ -67,7 +67,7 @@ class AppRouter {
     if (authState is AuthAuthenticated) {
       if (matchedLocation == RoutePaths.splash ||
           publicLocations.contains(matchedLocation)) {
-        return RoutePaths.dashboard;
+        return RoutePaths.projects;
       }
       return null;
     }
@@ -109,14 +109,6 @@ class AppRouter {
             StatefulShellBranch(
               routes: [
                 GoRoute(
-                  path: RoutePaths.dashboard,
-                  builder: (_, _) => const DashboardPage(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
                   path: RoutePaths.projects,
                   builder: (_, _) => const ProjectsPage(),
                 ),
@@ -150,6 +142,10 @@ class AppRouter {
               ],
             ),
           ],
+        ),
+        GoRoute(
+          path: RoutePaths.dashboard,
+          builder: (_, _) => const DashboardPage(),
         ),
         GoRoute(
           path: RoutePaths.analytics,
@@ -265,11 +261,6 @@ class _MainShellScaffold extends StatelessWidget {
               );
             },
             destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard),
-                label: 'Dashboard',
-              ),
               const NavigationDestination(
                 icon: Icon(Icons.folder_outlined),
                 selectedIcon: Icon(Icons.folder),

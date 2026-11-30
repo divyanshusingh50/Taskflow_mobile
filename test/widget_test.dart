@@ -113,7 +113,7 @@ void main() {
     expect(find.text('TaskFlow App'), findsOneWidget);
     expect(find.text('To do'), findsOneWidget);
     expect(find.text('Medium'), findsOneWidget);
-    expect(find.text('Sam Lee'), findsOneWidget);
+    expect(find.text('SL'), findsOneWidget);
   });
 
   testWidgets('LoginPage validates empty fields before submitting',

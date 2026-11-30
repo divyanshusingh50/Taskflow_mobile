@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:taskflow_mobile/app/route_paths.dart';
+import 'package:taskflow_mobile/core/constants/app_constants.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/validators.dart';
 import 'package:taskflow_mobile/core/widgets/app_button.dart';
@@ -22,6 +23,7 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _rememberMe = true;
 
   @override
   void dispose() {
@@ -71,25 +73,25 @@ class _LoginPageState extends State<LoginPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
+                        Center(
                           child: Container(
-                            width: 56,
-                            height: 56,
+                            width: 64,
+                            height: 64,
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
+                              color: AppColors.primary,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: const Icon(
-                              Icons.task_alt_rounded,
-                              size: 32,
-                              color: AppColors.primary,
+                              Icons.check_rounded,
+                              size: 36,
+                              color: Colors.white,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         Text(
-                          'Welcome back',
+                          AppConstants.appName,
+                          textAlign: TextAlign.center,
                           style: Theme.of(context)
                               .textTheme
                               .headlineMedium
@@ -97,21 +99,17 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Sign in to continue managing your projects and tasks.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                          'Welcome back! Sign in to continue',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
                               ),
                         ),
                         const SizedBox(height: 28),
                         AppTextField(
                           controller: _emailController,
                           label: 'Email',
-                          hint: 'alex@example.com',
+                          hint: 'name@company.com',
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           prefixIcon: const Icon(Icons.email_outlined),
@@ -145,14 +143,48 @@ class _LoginPageState extends State<LoginPage> {
                           enabled: !isSubmitting,
                         ),
                         const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: isSubmitting
-                                ? null
-                                : () => context.push(RoutePaths.forgotPassword),
-                            child: const Text('Forgot password?'),
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: InkWell(
+                                onTap: isSubmitting
+                                    ? null
+                                    : () => setState(
+                                          () => _rememberMe = !_rememberMe,
+                                        ),
+                                borderRadius: BorderRadius.circular(6),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Checkbox(
+                                      value: _rememberMe,
+                                      onChanged: isSubmitting
+                                          ? null
+                                          : (v) => setState(
+                                                () => _rememberMe = v ?? true,
+                                              ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    const Flexible(
+                                      child: Text(
+                                        'Remember me',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () => context.push(RoutePaths.forgotPassword),
+                              child: const Text('Forgot password?'),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         PrimaryButton(
