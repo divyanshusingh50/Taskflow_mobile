@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:taskflow_mobile/app/route_paths.dart';
+import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
+import 'package:taskflow_mobile/core/widgets/state_views.dart';
+import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_bloc.dart';
+import 'package:taskflow_mobile/features/projects/presentation/widgets/project_card.dart';
+
+class ProjectsPage extends StatefulWidget {
+  const ProjectsPage({super.key});
+
+  @override
+  State<ProjectsPage> createState() => _ProjectsPageState();
+}
+
+class _ProjectsPageState extends State<ProjectsPage> {
+  final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    final bloc = context.read<ProjectsBloc>();
+    if (bloc.state.status == ProjectsLoadStatus.initial) {
+      bloc.add(const ProjectsRequested());
+    }
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      context.read<ProjectsBloc>().add(const ProjectsNextPageRequested());
+    }
+  }
+
+  void _onSearchChanged(String query) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) {
+        context.read<ProjectsBloc>().add(ProjectsSearchChanged(query));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Projects'),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push(RoutePaths.createProject),
+        icon: const Icon(Icons.add),
+        label: const Text('New Project'),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SearchField(
+              controller: _searchController,
+              hint: 'Search projects...',
+              onChanged: _onSearchChanged,
+            ),
+          ),
+          BlocBuilder<ProjectsBloc, ProjectsState>(
+            buildWhen: (prev, curr) => prev.statusFilter != curr.statusFilter,
+            builder: (context, state) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    FilterChip(
+                      label: const Text('Active'),
+                      selected: state.statusFilter == ProjectStatus.active,
+                      onSelected: (_) => context.read<ProjectsBloc>().add(
+                            const ProjectsStatusFilterChanged(
+                              ProjectStatus.active,
+                            ),
+                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      label: const Text('Archived'),
+                      selected: state.statusFilter == ProjectStatus.archived,
+                      onSelected: (_) => context.read<ProjectsBloc>().add(
+                            const ProjectsStatusFilterChanged(
+                              ProjectStatus.archived,
+                            ),
+                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      label: const Text('All'),
+                      selected: state.statusFilter == null,
+                      onSelected: (_) => context.read<ProjectsBloc>().add(
+                            const ProjectsStatusFilterChanged(null),
+                          ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          Expanded(
+            child: BlocConsumer<ProjectsBloc, ProjectsState>(
+              listener: (context, state) {
+                if (state.errorMessage != null && state.items.isNotEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(state.errorMessage!)),
+                  );
+                }
+              },
+              builder: (context, state) {
+                if (state.status == ProjectsLoadStatus.loading &&
+                    state.items.isEmpty) {
+                  return const AppLoader(message: 'Loading projects...');
+                }
+                if (state.status == ProjectsLoadStatus.failure &&
+                    state.items.isEmpty) {
+                  return ErrorStateView(
+                    message: state.errorMessage ?? 'Unable to load projects.',
+                    onRetry: () => context
+                        .read<ProjectsBloc>()
+                        .add(const ProjectsRequested()),
+                  );
+                }
+                if (state.status == ProjectsLoadStatus.empty ||
+                    state.items.isEmpty) {
+                  return EmptyStateView(
+                    title: 'No projects found',
+                    message:
+                        'Create a project to organize tasks and collaborate with your team.',
+                    icon: Icons.folder_open_outlined,
+                    actionLabel: 'Create Project',
+                    onAction: () => context.push(RoutePaths.createProject),
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    context
+                        .read<ProjectsBloc>()
+                        .add(const ProjectsRequested(refresh: true));
+                  },
+                  child: ListView.separated(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    itemCount:
+                        state.items.length + (state.isLoadingMore ? 1 : 0),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      if (index >= state.items.length) {
+                        return const PaginationLoader();
+                      }
+                      final project = state.items[index];
+                      return ProjectCard(
+                        project: project,
+                        onTap: () => context
+                            .push(RoutePaths.projectDetails(project.id)),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

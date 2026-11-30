@@ -1,0 +1,181 @@
+import 'package:equatable/equatable.dart';
+import 'package:json_annotation/json_annotation.dart';
+import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
+import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
+
+part 'task_model.g.dart';
+
+@JsonSerializable()
+@TaskStatusConverter()
+@TaskPriorityConverter()
+class TaskModel extends Equatable {
+  const TaskModel({
+    required this.id,
+    required this.title,
+    this.description,
+    required this.project,
+    required this.createdBy,
+    this.assignedTo,
+    this.status = TaskStatus.todo,
+    this.priority = TaskPriority.medium,
+    this.dueDate,
+    this.completedAt,
+    this.tags = const [],
+    this.isArchived = false,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  @JsonKey(name: '_id')
+  final String id;
+  final String title;
+  final String? description;
+  final ProjectSummaryModel project;
+  final UserSummaryModel createdBy;
+  final UserSummaryModel? assignedTo;
+  final TaskStatus status;
+  final TaskPriority priority;
+  final DateTime? dueDate;
+  final DateTime? completedAt;
+  final List<String> tags;
+  final bool isArchived;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  bool get isOverdue =>
+      dueDate != null &&
+      status != TaskStatus.completed &&
+      dueDate!.toLocal().isBefore(DateTime.now());
+
+  TaskModel copyWith({
+    TaskStatus? status,
+    UserSummaryModel? assignedTo,
+    bool clearAssignedTo = false,
+    DateTime? completedAt,
+  }) {
+    return TaskModel(
+      id: id,
+      title: title,
+      description: description,
+      project: project,
+      createdBy: createdBy,
+      assignedTo: clearAssignedTo ? null : (assignedTo ?? this.assignedTo),
+      status: status ?? this.status,
+      priority: priority,
+      dueDate: dueDate,
+      completedAt: completedAt ?? this.completedAt,
+      tags: tags,
+      isArchived: isArchived,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
+  factory TaskModel.fromJson(Map<String, dynamic> json) =>
+      _$TaskModelFromJson(json);
+
+  Map<String, dynamic> toJson() => _$TaskModelToJson(this);
+
+  @override
+  List<Object?> get props => [
+        id,
+        title,
+        description,
+        project,
+        createdBy,
+        assignedTo,
+        status,
+        priority,
+        dueDate,
+        completedAt,
+        tags,
+        isArchived,
+        createdAt,
+        updatedAt,
+      ];
+}
+
+@JsonSerializable()
+@TaskPriorityConverter()
+@TaskStatusConverter()
+class TaskCreateRequest {
+  const TaskCreateRequest({
+    required this.title,
+    this.description,
+    required this.projectId,
+    this.assignedTo,
+    this.priority = TaskPriority.medium,
+    this.status = TaskStatus.todo,
+    this.dueDate,
+    this.tags = const [],
+  });
+
+  final String title;
+  final String? description;
+  @JsonKey(name: 'project')
+  final String projectId;
+  final String? assignedTo;
+  final TaskPriority priority;
+  final TaskStatus status;
+  final DateTime? dueDate;
+  final List<String> tags;
+
+  factory TaskCreateRequest.fromJson(Map<String, dynamic> json) =>
+      _$TaskCreateRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$TaskCreateRequestToJson(this);
+}
+
+@JsonSerializable()
+@TaskPriorityConverter()
+@TaskStatusConverter()
+class TaskUpdateRequest {
+  const TaskUpdateRequest({
+    required this.title,
+    this.description,
+    this.assignedTo,
+    this.priority = TaskPriority.medium,
+    this.status = TaskStatus.todo,
+    this.dueDate,
+    this.tags = const [],
+  });
+
+  final String title;
+  final String? description;
+  final String? assignedTo;
+  final TaskPriority priority;
+  final TaskStatus status;
+  final DateTime? dueDate;
+  final List<String> tags;
+
+  factory TaskUpdateRequest.fromJson(Map<String, dynamic> json) =>
+      _$TaskUpdateRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$TaskUpdateRequestToJson(this);
+}
+
+@JsonSerializable()
+@TaskStatusConverter()
+class UpdateTaskStatusRequest {
+  const UpdateTaskStatusRequest({required this.status});
+
+  final TaskStatus status;
+
+  factory UpdateTaskStatusRequest.fromJson(Map<String, dynamic> json) =>
+      _$UpdateTaskStatusRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$UpdateTaskStatusRequestToJson(this);
+}
+
+@JsonSerializable(includeIfNull: true)
+class AssignTaskRequest {
+  const AssignTaskRequest({this.assignedTo});
+
+  final String? assignedTo;
+
+  factory AssignTaskRequest.fromJson(Map<String, dynamic> json) =>
+      _$AssignTaskRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$AssignTaskRequestToJson(this);
+}

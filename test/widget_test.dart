@@ -1,30 +1,165 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/widgets/state_views.dart';
+import 'package:taskflow_mobile/core/widgets/status_priority_chips.dart';
+import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
+import 'package:taskflow_mobile/features/auth/data/repositories/auth_repository.dart';
+import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:taskflow_mobile/features/auth/presentation/pages/login_page.dart';
+import 'package:taskflow_mobile/features/dashboard/data/models/dashboard_models.dart';
+import 'package:taskflow_mobile/features/dashboard/presentation/widgets/dashboard_charts.dart';
+import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
+import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
+import 'package:taskflow_mobile/features/tasks/presentation/widgets/task_card.dart';
 
-import 'package:taskflow_mobile/main.dart';
+class MockAuthRepository extends Mock implements AuthRepository {}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('ErrorStateView renders message and triggers retry', (tester) async {
+    var retried = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ErrorStateView(
+            message: 'Network down',
+            onRetry: () => retried = true,
+          ),
+        ),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Network down'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    expect(retried, isTrue);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('EmptyStateView renders action button', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmptyStateView(
+            title: 'No projects',
+            message: 'Create a project to begin.',
+            actionLabel: 'Create Project',
+            onAction: () => tapped = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('No projects'), findsOneWidget);
+    await tester.tap(find.text('Create Project'));
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('StatusChip and PriorityChip display accessible text labels',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              StatusChip(status: TaskStatus.inProgress),
+              PriorityChip(priority: TaskPriority.high),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('In progress'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+  });
+
+  testWidgets('TaskCard renders task title, project, status, priority, assignee',
+      (tester) async {
+    final task = TaskModel(
+      id: 't1',
+      title: 'Implement REST client',
+      project: const ProjectSummaryModel(
+        id: 'p1',
+        name: 'TaskFlow App',
+        color: '#4F7DF3',
+      ),
+      createdBy: const UserSummaryModel(
+        id: 'u1',
+        name: 'Alex Morgan',
+        email: 'alex@example.com',
+      ),
+      assignedTo: const UserSummaryModel(
+        id: 'u2',
+        name: 'Sam Lee',
+        email: 'sam@example.com',
+      ),
+      status: TaskStatus.todo,
+      priority: TaskPriority.medium,
+      createdAt: DateTime.utc(2026, 11, 30),
+      updatedAt: DateTime.utc(2026, 11, 30),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TaskCard(task: task, onTap: () {}),
+        ),
+      ),
+    );
+
+    expect(find.text('Implement REST client'), findsOneWidget);
+    expect(find.text('TaskFlow App'), findsOneWidget);
+    expect(find.text('To do'), findsOneWidget);
+    expect(find.text('Medium'), findsOneWidget);
+    expect(find.text('Sam Lee'), findsOneWidget);
+  });
+
+  testWidgets('LoginPage validates empty fields before submitting',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider(
+          create: (_) => AuthBloc(authRepository: MockAuthRepository()),
+          child: const LoginPage(),
+        ),
+      ),
+    );
+
+    final signInButton = find.widgetWithText(ElevatedButton, 'Sign in');
+    await tester.ensureVisible(signInButton);
+    await tester.tap(signInButton);
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Email is required'), findsOneWidget);
+    expect(find.text('Password is required'), findsOneWidget);
+  });
+
+  testWidgets('StatusDonutChart handles zero-data and populated states',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: StatusDonutChart(distribution: []),
+        ),
+      ),
+    );
+    expect(find.text('No task status data yet.'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: StatusDonutChart(
+            distribution: [
+              TaskDistributionModel(label: 'To do', count: 3),
+              TaskDistributionModel(label: 'Completed', count: 5),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('To do (3)'), findsOneWidget);
+    expect(find.text('Completed (5)'), findsOneWidget);
   });
 }

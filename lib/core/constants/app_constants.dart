@@ -1,0 +1,33 @@
+class AppConstants {
+  AppConstants._();
+
+  static const String appName = 'TaskFlow';
+  static const int defaultPage = 1;
+  static const int defaultPageSize = 20;
+  static const int maxPageSize = 100;
+
+  static const Duration connectTimeout = Duration(seconds: 15);
+  static const Duration receiveTimeout = Duration(seconds: 20);
+  static const Duration sendTimeout = Duration(seconds: 20);
+
+  // Validation constraints aligned with specification Section 3 & 11
+  static const int minNameLength = 2;
+  static const int maxNameLength = 80;
+  static const int minProjectNameLength = 2;
+  static const int maxProjectNameLength = 100;
+  static const int minTaskTitleLength = 2;
+  static const int maxTaskTitleLength = 160;
+  static const int minPasswordLength = 8;
+  static const int maxCommentLength = 2000;
+
+  static const List<String> projectColorSwatches = [
+    '#4F7DF3', // Blue
+    '#7C6AF2', // Lavender
+    '#10B981', // Emerald
+    '#F59E0B', // Amber
+    '#EF4444', // Coral Red
+    '#EC4899', // Pink
+    '#06B6D4', // Cyan
+    '#6366F1', // Indigo
+  ];
+}
