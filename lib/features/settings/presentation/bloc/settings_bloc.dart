@@ -42,7 +42,7 @@ enum SettingsActionStatus { idle, submitting, success, failure }
 
 class SettingsState extends Equatable {
   const SettingsState({
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.light,
     this.actionStatus = SettingsActionStatus.idle,
     this.message,
   });

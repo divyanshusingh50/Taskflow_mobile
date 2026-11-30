@@ -51,7 +51,6 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<AuthResponseModel?> register(RegisterRequestModel request) async {
     try {
-      print('---------------${request.toJson()}');
       final response = await _dioClient.post(
         ApiEndpoints.register,
         data: request.toJson(),

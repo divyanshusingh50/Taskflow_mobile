@@ -10,13 +10,13 @@ class PreferencesStorage {
   ThemeMode getThemeMode() {
     final value = _prefs.getString(_themeModeKey);
     switch (value) {
-      case 'light':
-        return ThemeMode.light;
       case 'dark':
         return ThemeMode.dark;
       case 'system':
-      default:
         return ThemeMode.system;
+      case 'light':
+      default:
+        return ThemeMode.light;
     }
   }
 
