@@ -69,6 +69,10 @@ class ProjectSaved extends ProjectsEvent {
       [projectId, name, description, ownerId, color, status];
 }
 
+class ProjectsReset extends ProjectsEvent {
+  const ProjectsReset();
+}
+
 enum ProjectsLoadStatus {
   initial,
   loading,
@@ -155,6 +159,7 @@ class ProjectsBloc extends Bloc<ProjectsEvent, ProjectsState> {
     on<ProjectsSearchChanged>(_onSearchChanged);
     on<ProjectsStatusFilterChanged>(_onStatusFilterChanged);
     on<ProjectSaved>(_onProjectSaved);
+    on<ProjectsReset>((_, emit) => emit(const ProjectsState()));
   }
 
   final ProjectsRepository _projectsRepository;
@@ -269,10 +274,12 @@ class ProjectsBloc extends Bloc<ProjectsEvent, ProjectsState> {
               ProjectCreateRequest(
                 name: trimmedName,
                 description: effectiveDesc,
-                owner: event.ownerId ?? '',
+                owner: (event.ownerId != null && event.ownerId!.isNotEmpty)
+                    ? event.ownerId
+                    : null,
                 members: event.ownerId != null && event.ownerId!.isNotEmpty
                     ? [event.ownerId!]
-                    : const [],
+                    : null,
                 color: event.color,
                 status: event.status ?? ProjectStatus.active,
               ),
@@ -287,13 +294,10 @@ class ProjectsBloc extends Bloc<ProjectsEvent, ProjectsState> {
               ),
             );
 
-      if (_activityRepository != null &&
-          event.ownerId != null &&
-          event.ownerId!.isNotEmpty) {
+      if (_activityRepository != null) {
         try {
           await _activityRepository.logActivity(
             CreateActivityRequest(
-              user: event.ownerId!,
               project: saved.id,
               action: event.projectId == null
                   ? ActivityAction.created

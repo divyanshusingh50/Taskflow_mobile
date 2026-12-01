@@ -206,6 +206,15 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: isSubmitting
+                              ? null
+                              : () =>
+                                  context.push(RoutePaths.registerOrganisation),
+                          icon: const Icon(Icons.business_outlined, size: 18),
+                          label: const Text('Register Organisation'),
+                        ),
                       ],
                     ),
                   ),

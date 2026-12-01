@@ -73,6 +73,8 @@ class ProjectModel extends Equatable {
     required this.id,
     required this.name,
     this.description,
+    this.organisationId = '',
+    this.organisationName,
     required this.owner,
     this.members = const [],
     this.color,
@@ -88,6 +90,8 @@ class ProjectModel extends Equatable {
   final String id;
   final String name;
   final String? description;
+  final String organisationId;
+  final String? organisationName;
   final UserSummaryModel owner;
   final List<ProjectMemberModel> members;
   final String? color;
@@ -126,6 +130,8 @@ class ProjectModel extends Equatable {
       id: id,
       name: name,
       description: description,
+      organisationId: organisationId,
+      organisationName: organisationName,
       owner: owner ?? this.owner,
       members: members ?? this.members,
       color: color,
@@ -150,6 +156,8 @@ class ProjectModel extends Equatable {
       id: readEntityId(json),
       name: safeString(json['name'], 'Untitled Project'),
       description: safeNullableString(json['description']),
+      organisationId: readRefId(json['organisationId']) ?? '',
+      organisationName: safeNullableString(json['organisationName']),
       owner: UserSummaryModel.fromDynamic(json['owner']),
       members: ProjectMemberModel.fromDynamicList(json['members']),
       color: safeNullableString(json['color']) ?? '#3B82F6',
@@ -171,6 +179,8 @@ class ProjectModel extends Equatable {
         id,
         name,
         description,
+        organisationId,
+        organisationName,
         owner,
         members,
         color,
@@ -240,7 +250,7 @@ class ProjectCreateRequest {
   const ProjectCreateRequest({
     required this.name,
     required this.description,
-    required this.owner,
+    this.owner,
     this.members,
     this.color,
     this.status,
@@ -248,7 +258,7 @@ class ProjectCreateRequest {
 
   final String name;
   final String description;
-  final String owner;
+  final String? owner;
   final List<String>? members;
   final String? color;
   final ProjectStatus? status;
@@ -265,12 +275,16 @@ class ProjectUpdateRequest {
   const ProjectUpdateRequest({
     this.name,
     this.description,
+    this.owner,
+    this.members,
     this.color,
     this.status,
   });
 
   final String? name;
   final String? description;
+  final String? owner;
+  final List<String>? members;
   final String? color;
   final ProjectStatus? status;
 

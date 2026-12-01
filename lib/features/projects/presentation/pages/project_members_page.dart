@@ -81,7 +81,9 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = context.watch<AuthBloc>().currentUser?.id ?? '';
+    final currentUser = context.watch<AuthBloc>().currentUser;
+    final currentUserId = currentUser?.id ?? '';
+    final isAdmin = currentUser?.isAdmin ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Project Members')),
@@ -123,7 +125,7 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
             );
           }
 
-          final canManage = project.canManage(currentUserId);
+          final canManage = isAdmin;
 
           return RefreshIndicator(
             onRefresh: () async {

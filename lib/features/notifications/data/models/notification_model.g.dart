@@ -12,6 +12,8 @@ Map<String, dynamic> _$NotificationModelToJson(NotificationModel instance) =>
       'hashCode': instance.hashCode,
       '_id': instance.id,
       'recipient': instance.recipient,
+      'userId': instance.userId,
+      'organisationId': instance.organisationId,
       'sender': instance.sender,
       'task': instance.taskId,
       'project': instance.projectId,

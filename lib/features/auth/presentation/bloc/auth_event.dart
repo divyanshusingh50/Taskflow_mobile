@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
+import 'package:taskflow_mobile/features/organisations/data/models/organisation_model.dart';
 
 sealed class AuthEvent extends Equatable {
   const AuthEvent();
@@ -31,16 +32,27 @@ class RegistrationSubmitted extends AuthEvent {
     required this.name,
     required this.email,
     required this.password,
+    required this.organisationId,
     this.role = UserRole.user,
   });
 
   final String name;
   final String email;
   final String password;
+  final String organisationId;
   final UserRole role;
 
   @override
-  List<Object?> get props => [name, email, password, role];
+  List<Object?> get props => [name, email, password, organisationId, role];
+}
+
+class OrganisationRegistrationSubmitted extends AuthEvent {
+  const OrganisationRegistrationSubmitted(this.request);
+
+  final OrganisationRegisterRequest request;
+
+  @override
+  List<Object?> get props => [request];
 }
 
 class SessionUserUpdated extends AuthEvent {

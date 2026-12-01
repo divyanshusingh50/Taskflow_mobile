@@ -23,6 +23,8 @@ Map<String, dynamic> _$TaskModelToJson(TaskModel instance) => <String, dynamic>{
   'title': instance.title,
   'description': instance.description,
   'project': instance.project,
+  'organisationId': instance.organisationId,
+  'organisationName': instance.organisationName,
   'createdBy': instance.createdBy,
   'assignedTo': instance.assignedTo,
   'status': const TaskStatusConverter().toJson(instance.status),
@@ -42,7 +44,6 @@ TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
       title: json['title'] as String,
       description: json['description'] as String,
       projectId: json['project'] as String,
-      createdBy: json['createdBy'] as String,
       assignedTo: json['assignedTo'] as String?,
       priority: json['priority'] == null
           ? TaskPriority.medium
@@ -63,7 +64,6 @@ Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
       'title': instance.title,
       'description': instance.description,
       'project': instance.projectId,
-      'createdBy': instance.createdBy,
       'assignedTo': instance.assignedTo,
       'priority': const TaskPriorityConverter().toJson(instance.priority),
       'status': const TaskStatusConverter().toJson(instance.status),
@@ -75,6 +75,7 @@ TaskUpdateRequest _$TaskUpdateRequestFromJson(Map<String, dynamic> json) =>
     TaskUpdateRequest(
       title: json['title'] as String?,
       description: json['description'] as String?,
+      projectId: json['project'] as String?,
       assignedTo: json['assignedTo'] as String?,
       priority: const TaskPriorityConverter().fromJson(json['priority']),
       status: const TaskStatusConverter().fromJson(json['status']),
@@ -82,12 +83,14 @@ TaskUpdateRequest _$TaskUpdateRequestFromJson(Map<String, dynamic> json) =>
           ? null
           : DateTime.parse(json['dueDate'] as String),
       tags: (json['tags'] as List<dynamic>?)?.map((e) => e as String).toList(),
+      isArchived: json['isArchived'] as bool?,
     );
 
 Map<String, dynamic> _$TaskUpdateRequestToJson(TaskUpdateRequest instance) =>
     <String, dynamic>{
       'title': instance.title,
       'description': instance.description,
+      'project': instance.projectId,
       'assignedTo': instance.assignedTo,
       'priority': _$JsonConverterToJson<dynamic, TaskPriority>(
         instance.priority,
@@ -99,6 +102,7 @@ Map<String, dynamic> _$TaskUpdateRequestToJson(TaskUpdateRequest instance) =>
       ),
       'dueDate': instance.dueDate?.toIso8601String(),
       'tags': instance.tags,
+      'isArchived': instance.isArchived,
     };
 
 Json? _$JsonConverterToJson<Json, Value>(

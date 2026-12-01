@@ -25,9 +25,15 @@ class ApiEndpoints {
     return url;
   }
 
-  // Health Check (root-mounted in server.js)
+  // Health Check
   static String get rootWelcome => '$serverOrigin/';
   static String get health => '$serverOrigin/health';
+
+  // Organisations (/api/organisations)
+  static const String organisations = '/organisations';
+  static const String registerOrganisation = '/organisations/register';
+  static String organisationById(String id) => '/organisations/$id';
+  static String organisationStatus(String id) => '/organisations/$id/status';
 
   // Auth (/api/auth)
   static const String signup = '/auth/signup';
@@ -38,11 +44,13 @@ class ApiEndpoints {
   static const Set<String> publicEndpoints = {
     signup,
     login,
+    organisations,
+    registerOrganisation,
     '/',
     '/health',
   };
 
-  // Users (/api/user — singular)
+  // Users (/api/user)
   static const String users = '/user';
   static String userById(String uid) => '/user/$uid';
 
@@ -56,11 +64,13 @@ class ApiEndpoints {
   // Tasks (/api/tasks)
   static const String tasks = '/tasks';
   static String taskById(String id) => '/tasks/$id';
+  static String taskStatus(String id) => '/tasks/$id/status';
+  static String taskAssign(String id) => '/tasks/$id/assign';
 
-  // Comments (/api/comments/:id/comments)
-  static String taskComments(String taskId) => '/comments/$taskId/comments';
+  // Comments (/api/tasks/:id/comments)
+  static String taskComments(String taskId) => '/tasks/$taskId/comments';
 
-  // Notifications (/api/notifications — note: uses PUT and unreadcount)
+  // Notifications (/api/notifications)
   static const String notifications = '/notifications';
   static const String unreadNotificationCount = '/notifications/unreadcount';
   static String markNotificationRead(String id) => '/notifications/$id/read';
@@ -73,7 +83,7 @@ class ApiEndpoints {
       '/activity/project/$projectId';
   static String taskActivity(String taskId) => '/activity/task/$taskId';
 
-  // Dashboard (optional / client-aggregated fallback if unmounted)
+  // Dashboard (optional / fallback)
   static const String dashboardSummary = '/dashboard/summary';
   static const String dashboardTrends = '/dashboard/trends';
 }

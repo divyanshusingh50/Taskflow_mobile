@@ -6,7 +6,6 @@ import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/date_formatter.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
-import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/notifications/data/models/notification_model.dart';
 import 'package:taskflow_mobile/features/notifications/presentation/bloc/notifications_bloc.dart';
 
@@ -24,10 +23,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
-    final recipientId = context.read<AuthBloc>().currentUser?.id ?? '';
     context
         .read<NotificationsBloc>()
-        .add(NotificationsRequested(recipientId: recipientId));
+        .add(const NotificationsRequested());
     _scrollController.addListener(_onScroll);
   }
 
@@ -66,8 +64,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final recipientId = context.watch<AuthBloc>().currentUser?.id ?? '';
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
@@ -79,11 +75,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 return const SizedBox.shrink();
               }
               return TextButton(
-                onPressed: recipientId.isEmpty
-                    ? null
-                    : () => context.read<NotificationsBloc>().add(
-                          AllNotificationsMarkedRead(recipientId: recipientId),
-                        ),
+                onPressed: () => context.read<NotificationsBloc>().add(
+                      const AllNotificationsMarkedRead(),
+                    ),
                 child: const Text('Mark all read'),
               );
             },
@@ -138,7 +132,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     message:
                         state.errorMessage ?? 'Unable to load notifications.',
                     onRetry: () => context.read<NotificationsBloc>().add(
-                          NotificationsRequested(recipientId: recipientId),
+                          const NotificationsRequested(),
                         ),
                   );
                 }
@@ -169,10 +163,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 return RefreshIndicator(
                   onRefresh: () async {
                     context.read<NotificationsBloc>().add(
-                          NotificationsRequested(
-                            recipientId: recipientId,
-                            refresh: true,
-                          ),
+                          const NotificationsRequested(refresh: true),
                         );
                   },
                   child: ListView.builder(
@@ -254,7 +245,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                       context.read<NotificationsBloc>().add(
                                             NotificationMarkedRead(
                                               notificationId: n.id,
-                                              recipientId: recipientId,
                                             ),
                                           );
                                     }

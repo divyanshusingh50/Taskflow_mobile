@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/models/json_helpers.dart';
+import 'package:taskflow_mobile/features/organisations/data/models/organisation_model.dart';
 
 part 'user_model.g.dart';
 
@@ -14,6 +15,9 @@ class UserModel extends Equatable {
     required this.email,
     this.profileImage,
     this.role = UserRole.user,
+    this.organisationId = '',
+    this.organisation,
+    this.organisationName,
     this.isActive = true,
     required this.createdAt,
     this.updatedAt,
@@ -25,9 +29,18 @@ class UserModel extends Equatable {
   final String email;
   final String? profileImage;
   final UserRole role;
+  final String organisationId;
+  @JsonKey(includeToJson: false)
+  final OrganisationSummaryModel? organisation;
+  final String? organisationName;
   final bool isActive;
   final DateTime createdAt;
   final DateTime? updatedAt;
+
+  bool get isAdmin => role.isAdmin;
+
+  String get displayOrganisationName =>
+      organisationName ?? organisation?.name ?? '';
 
   UserSummaryModel toSummary() => UserSummaryModel(
         id: id,
@@ -37,6 +50,14 @@ class UserModel extends Equatable {
       );
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
+    final rawOrg = json['organisationId'];
+    final orgSummary = rawOrg is Map
+        ? OrganisationSummaryModel.fromDynamic(rawOrg)
+        : null;
+    final orgId = readRefId(rawOrg) ?? '';
+    final orgName =
+        safeNullableString(json['organisationName']) ?? orgSummary?.name;
+
     return UserModel(
       id: readEntityId(json),
       name: safeString(json['name']),
@@ -45,6 +66,9 @@ class UserModel extends Equatable {
       role: json['role'] == null
           ? UserRole.user
           : UserRole.fromJsonValue(json['role']),
+      organisationId: orgId,
+      organisation: orgSummary,
+      organisationName: orgName,
       isActive: safeBool(json['isActive'], true),
       createdAt: safeDateTime(json['createdAt']),
       updatedAt: safeNullableDateTime(json['updatedAt']),
@@ -60,6 +84,9 @@ class UserModel extends Equatable {
         email,
         profileImage,
         role,
+        organisationId,
+        organisation,
+        organisationName,
         isActive,
         createdAt,
         updatedAt,
@@ -144,15 +171,18 @@ class RegisterRequestModel {
     required this.name,
     required this.email,
     required this.password,
+    required this.organisationId,
     this.profileImage,
-    this.role,
+    this.role = UserRole.user,
   });
 
   final String name;
   final String email;
   final String password;
+  final String organisationId;
+  @JsonKey(includeIfNull: false)
   final String? profileImage;
-  final UserRole? role;
+  final UserRole role;
 
   factory RegisterRequestModel.fromJson(Map<String, dynamic> json) =>
       _$RegisterRequestModelFromJson(json);

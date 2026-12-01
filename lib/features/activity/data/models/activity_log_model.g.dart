@@ -12,6 +12,8 @@ Map<String, dynamic> _$ActivityLogModelToJson(ActivityLogModel instance) =>
       'hashCode': instance.hashCode,
       '_id': instance.id,
       'user': instance.user,
+      'userId': instance.userId,
+      'organisationId': instance.organisationId,
       'project': instance.projectId,
       'task': instance.taskId,
       'action': const ActivityActionConverter().toJson(instance.action),
@@ -34,7 +36,6 @@ Json? _$JsonConverterToJson<Json, Value>(
 CreateActivityRequest _$CreateActivityRequestFromJson(
   Map<String, dynamic> json,
 ) => CreateActivityRequest(
-  user: json['user'] as String,
   action: const ActivityActionConverter().fromJson(json['action']),
   description: json['description'] as String,
   project: json['project'] as String?,
@@ -46,7 +47,6 @@ CreateActivityRequest _$CreateActivityRequestFromJson(
 Map<String, dynamic> _$CreateActivityRequestToJson(
   CreateActivityRequest instance,
 ) => <String, dynamic>{
-  'user': instance.user,
   'action': const ActivityActionConverter().toJson(instance.action),
   'description': instance.description,
   'project': instance.project,

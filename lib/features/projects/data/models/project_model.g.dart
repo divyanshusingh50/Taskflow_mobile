@@ -23,6 +23,8 @@ Map<String, dynamic> _$ProjectModelToJson(ProjectModel instance) =>
       '_id': instance.id,
       'name': instance.name,
       'description': instance.description,
+      'organisationId': instance.organisationId,
+      'organisationName': instance.organisationName,
       'owner': instance.owner,
       'members': instance.members,
       'color': instance.color,
@@ -53,7 +55,7 @@ ProjectCreateRequest _$ProjectCreateRequestFromJson(
 ) => ProjectCreateRequest(
   name: json['name'] as String,
   description: json['description'] as String,
-  owner: json['owner'] as String,
+  owner: json['owner'] as String?,
   members: (json['members'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
@@ -85,6 +87,10 @@ ProjectUpdateRequest _$ProjectUpdateRequestFromJson(
 ) => ProjectUpdateRequest(
   name: json['name'] as String?,
   description: json['description'] as String?,
+  owner: json['owner'] as String?,
+  members: (json['members'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
   color: json['color'] as String?,
   status: const ProjectStatusConverter().fromJson(json['status']),
 );
@@ -94,6 +100,8 @@ Map<String, dynamic> _$ProjectUpdateRequestToJson(
 ) => <String, dynamic>{
   'name': instance.name,
   'description': instance.description,
+  'owner': instance.owner,
+  'members': instance.members,
   'color': instance.color,
   'status': _$JsonConverterToJson<dynamic, ProjectStatus>(
     instance.status,

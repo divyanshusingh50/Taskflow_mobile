@@ -4,20 +4,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/network/api_response.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
 import 'package:taskflow_mobile/core/widgets/status_priority_chips.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/auth/data/repositories/auth_repository.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_event.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/login_page.dart';
+import 'package:taskflow_mobile/features/auth/presentation/pages/register_organisation_page.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/register_page.dart';
 import 'package:taskflow_mobile/features/dashboard/data/models/dashboard_models.dart';
 import 'package:taskflow_mobile/features/dashboard/presentation/widgets/dashboard_charts.dart';
+import 'package:taskflow_mobile/features/notifications/data/repositories/notifications_repository.dart';
+import 'package:taskflow_mobile/features/notifications/presentation/bloc/notifications_bloc.dart';
+import 'package:taskflow_mobile/features/organisations/data/models/organisation_model.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
+import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
+import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_bloc.dart';
+import 'package:taskflow_mobile/features/projects/presentation/pages/projects_page.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/widgets/task_card.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
+
+class MockProjectsRepository extends Mock implements ProjectsRepository {}
+
+class MockNotificationsRepository extends Mock
+    implements NotificationsRepository {}
 
 void main() {
   testWidgets('ErrorStateView renders message and triggers retry', (tester) async {
@@ -173,9 +187,21 @@ void main() {
         name: 'Test',
         email: 't@e.com',
         password: 'Password123',
+        organisationId: 'org1',
       ),
     );
     when(() => mockRepo.register(any())).thenAnswer((_) async => null);
+
+    final testOrg = OrganisationModel(
+      id: 'org1',
+      name: 'Acme Corp',
+      workType: WorkType.itSoftware,
+      location: const LocationModel(
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        country: 'India',
+      ),
+    );
 
     final router = GoRouter(
       initialLocation: '/register',
@@ -184,7 +210,7 @@ void main() {
           path: '/register',
           builder: (_, _) => BlocProvider(
             create: (_) => AuthBloc(authRepository: mockRepo),
-            child: const RegisterPage(),
+            child: RegisterPage(initialOrganisations: [testOrg]),
           ),
         ),
         GoRoute(
@@ -198,6 +224,7 @@ void main() {
 
     expect(find.text('User'), findsOneWidget);
     expect(find.text('Admin'), findsOneWidget);
+    expect(find.text('Acme Corp'), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Full name'),
@@ -216,7 +243,14 @@ void main() {
       'Password123',
     );
 
-    final adminOption = find.text('Admin');
+    final orgOption = find.text('Acme Corp');
+    await tester.ensureVisible(orgOption);
+    await tester.tap(orgOption);
+    await tester.pump();
+
+    final adminOption = find.byWidgetPredicate(
+      (w) => w is Radio<UserRole> && w.value == UserRole.admin,
+    );
     await tester.ensureVisible(adminOption);
     await tester.tap(adminOption);
     await tester.pump();
@@ -230,6 +264,117 @@ void main() {
         verify(() => mockRepo.register(captureAny())).captured.single
             as RegisterRequestModel;
     expect(captured.role, UserRole.admin);
+    expect(captured.organisationId, 'org1');
     expect(captured.toJson()['role'], 'admin');
+    expect(captured.toJson()['organisationId'], 'org1');
+  });
+
+  testWidgets('LoginPage includes Register Organisation navigation action',
+      (tester) async {
+    final mockRepo = MockAuthRepository();
+    final router = GoRouter(
+      initialLocation: '/login',
+      routes: [
+        GoRoute(
+          path: '/login',
+          builder: (_, _) => BlocProvider(
+            create: (_) => AuthBloc(authRepository: mockRepo),
+            child: const LoginPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/register-organisation',
+          builder: (_, _) => BlocProvider(
+            create: (_) => AuthBloc(authRepository: mockRepo),
+            child: const RegisterOrganisationPage(),
+          ),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    expect(find.text('Register Organisation'), findsOneWidget);
+
+    await tester.tap(find.text('Register Organisation'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Organisation Details'), findsOneWidget);
+    expect(find.text('Organisation Admin Account'), findsOneWidget);
+  });
+
+  testWidgets('ProjectsPage displays org name and gates FAB by isAdmin',
+      (tester) async {
+    final mockAuthRepo = MockAuthRepository();
+    final mockProjectsRepo = MockProjectsRepository();
+    final mockNotifsRepo = MockNotificationsRepository();
+
+    when(
+      () => mockProjectsRepo.getProjects(
+        page: any(named: 'page'),
+        limit: any(named: 'limit'),
+        search: any(named: 'search'),
+        status: any(named: 'status'),
+        sort: any(named: 'sort'),
+      ),
+    ).thenAnswer(
+      (_) async => PaginatedResponse(
+        items: const [],
+        meta: PaginationMeta.empty(),
+      ),
+    );
+    when(
+      () => mockNotifsRepo.getUnreadCount(
+        recipientId: any(named: 'recipientId'),
+      ),
+    ).thenAnswer((_) async => 0);
+
+    final regularUser = UserModel(
+      id: 'u1',
+      name: 'Sam User',
+      email: 'sam@acme.com',
+      role: UserRole.user,
+      organisationId: 'org1',
+      organisation: const OrganisationSummaryModel(id: 'org1', name: 'Acme Corp'),
+      createdAt: DateTime.utc(2026, 11, 30),
+    );
+    final adminUser = UserModel(
+      id: 'u1',
+      name: 'Sam User',
+      email: 'sam@acme.com',
+      role: UserRole.orgAdmin,
+      organisationId: 'org1',
+      organisation: const OrganisationSummaryModel(id: 'org1', name: 'Acme Corp'),
+      createdAt: DateTime.utc(2026, 11, 30),
+    );
+    final authBloc = AuthBloc(authRepository: mockAuthRepo);
+    addTearDown(authBloc.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider(
+            create: (_) => ProjectsBloc(projectsRepository: mockProjectsRepo),
+          ),
+          BlocProvider(
+            create: (_) =>
+                NotificationsBloc(notificationsRepository: mockNotifsRepo),
+          ),
+        ],
+        child: const MaterialApp(home: ProjectsPage()),
+      ),
+    );
+    authBloc.add(SessionUserUpdated(regularUser));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Acme Corp'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    authBloc.add(SessionUserUpdated(adminUser));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 }

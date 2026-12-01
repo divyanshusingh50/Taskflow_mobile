@@ -11,6 +11,7 @@ import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_state.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/login_page.dart';
+import 'package:taskflow_mobile/features/auth/presentation/pages/register_organisation_page.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/register_page.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/splash_page.dart';
 import 'package:taskflow_mobile/features/comments/presentation/bloc/comments_bloc.dart';
@@ -57,6 +58,7 @@ class AppRouter {
     const publicLocations = {
       RoutePaths.login,
       RoutePaths.register,
+      RoutePaths.registerOrganisation,
       RoutePaths.forgotPassword,
     };
 
@@ -96,6 +98,10 @@ class AppRouter {
         GoRoute(
           path: RoutePaths.register,
           builder: (_, _) => const RegisterPage(),
+        ),
+        GoRoute(
+          path: RoutePaths.registerOrganisation,
+          builder: (_, _) => const RegisterOrganisationPage(),
         ),
         GoRoute(
           path: RoutePaths.forgotPassword,

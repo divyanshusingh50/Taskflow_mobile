@@ -14,6 +14,8 @@ class NotificationModel extends Equatable {
   const NotificationModel({
     required this.id,
     this.recipient,
+    this.userId = '',
+    this.organisationId = '',
     this.sender,
     this.taskId,
     this.taskRef,
@@ -30,6 +32,8 @@ class NotificationModel extends Equatable {
   @JsonKey(name: '_id')
   final String id;
   final UserSummaryModel? recipient;
+  final String userId;
+  final String organisationId;
   final UserSummaryModel? sender;
   @JsonKey(name: 'task')
   final String? taskId;
@@ -53,6 +57,8 @@ class NotificationModel extends Equatable {
     return NotificationModel(
       id: id,
       recipient: recipient,
+      userId: userId,
+      organisationId: organisationId,
       sender: sender,
       taskId: taskId,
       taskRef: taskRef,
@@ -70,11 +76,14 @@ class NotificationModel extends Equatable {
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
     final rawTask = json['task'];
     final rawProject = json['project'];
+    final recipientId = readRefId(json['recipient']) ?? '';
     return NotificationModel(
       id: readEntityId(json),
       recipient: json['recipient'] == null
           ? null
           : UserSummaryModel.fromDynamic(json['recipient']),
+      userId: safeString(json['userId'], recipientId),
+      organisationId: readRefId(json['organisationId']) ?? '',
       sender: json['sender'] == null
           ? null
           : UserSummaryModel.fromDynamic(json['sender']),
@@ -98,6 +107,8 @@ class NotificationModel extends Equatable {
   List<Object?> get props => [
         id,
         recipient,
+        userId,
+        organisationId,
         sender,
         taskId,
         taskRef,

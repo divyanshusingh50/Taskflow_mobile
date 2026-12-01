@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:taskflow_mobile/app/dependency_injection.dart';
 import 'package:taskflow_mobile/app/route_paths.dart';
+import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/date_formatter.dart';
 import 'package:taskflow_mobile/core/utils/validators.dart';
@@ -15,6 +16,8 @@ import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_event.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_state.dart';
+import 'package:taskflow_mobile/features/organisations/data/models/organisation_model.dart';
+import 'package:taskflow_mobile/features/organisations/data/repositories/organisation_repository.dart';
 import 'package:taskflow_mobile/features/profile/data/repositories/profile_repository.dart';
 import 'package:taskflow_mobile/features/profile/presentation/bloc/profile_bloc.dart';
 
@@ -128,7 +131,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               title: Text(member.name),
                               subtitle: Text(member.email),
                               trailing: Chip(
-                                label: Text(member.role.name.toUpperCase()),
+                                label: Text(member.role.label),
                               ),
                             );
                           },
@@ -142,6 +145,194 @@ class _ProfilePageState extends State<ProfilePage> {
         },
       ),
     );
+  }
+
+  Future<void> _showOrganisationDialog(UserModel user) async {
+    final orgId = user.organisationId;
+    if (orgId.isEmpty || !sl.isRegistered<OrganisationRepository>()) {
+      return;
+    }
+    final orgRepo = sl<OrganisationRepository>();
+    late final OrganisationModel org;
+    try {
+      org = await orgRepo.getOrganisationById(orgId);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load organisation details: $e')),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    final nameCtrl = TextEditingController(text: org.name);
+    final descCtrl = TextEditingController(text: org.description);
+    final industryCtrl = TextEditingController(text: org.industry);
+    final cityCtrl = TextEditingController(text: org.location.city);
+    final stateCtrl = TextEditingController(text: org.location.state);
+    final countryCtrl = TextEditingController(text: org.location.country);
+    final formKey = GlobalKey<FormState>();
+    var selectedWorkType =
+        org.workType == WorkType.unknown ? WorkType.itSoftware : org.workType;
+    var saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        user.isAdmin ? 'Organisation Details (Admin)' : 'Organisation',
+                        style: Theme.of(sheetCtx)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        controller: nameCtrl,
+                        label: 'Name',
+                        enabled: user.isAdmin && !saving,
+                        validator: (v) =>
+                            Validators.requiredField(v, label: 'Name'),
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        controller: descCtrl,
+                        label: 'Description',
+                        maxLines: 2,
+                        enabled: user.isAdmin && !saving,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<WorkType>(
+                        initialValue: selectedWorkType,
+                        decoration:
+                            const InputDecoration(labelText: 'Work Type'),
+                        items: WorkType.values
+                            .where((w) => w != WorkType.unknown)
+                            .map(
+                              (w) => DropdownMenuItem(
+                                value: w,
+                                child: Text(w.label),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: user.isAdmin && !saving
+                            ? (v) {
+                                if (v != null) {
+                                  setSheetState(() => selectedWorkType = v);
+                                }
+                              }
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        controller: industryCtrl,
+                        label: 'Industry',
+                        enabled: user.isAdmin && !saving,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppTextField(
+                              controller: cityCtrl,
+                              label: 'City',
+                              enabled: user.isAdmin && !saving,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppTextField(
+                              controller: stateCtrl,
+                              label: 'State',
+                              enabled: user.isAdmin && !saving,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        controller: countryCtrl,
+                        label: 'Country',
+                        enabled: user.isAdmin && !saving,
+                      ),
+                      if (user.isAdmin) ...[
+                        const SizedBox(height: 18),
+                        PrimaryButton(
+                          label: 'Save Organisation',
+                          isLoading: saving,
+                          onPressed: () async {
+                            if (!(formKey.currentState?.validate() ?? false)) {
+                              return;
+                            }
+                            setSheetState(() => saving = true);
+                            try {
+                              await orgRepo.updateOrganisation(
+                                orgId,
+                                OrganisationUpdateRequest(
+                                  name: nameCtrl.text.trim(),
+                                  description: descCtrl.text.trim(),
+                                  workType: selectedWorkType,
+                                  industry: industryCtrl.text.trim(),
+                                  location: LocationModel(
+                                    address: org.location.address,
+                                    city: cityCtrl.text.trim(),
+                                    state: stateCtrl.text.trim(),
+                                    country: countryCtrl.text.trim(),
+                                  ),
+                                ),
+                              );
+                              if (mounted) {
+                                context
+                                    .read<ProfileBloc>()
+                                    .add(const ProfileRequested());
+                              }
+                              if (sheetCtx.mounted) {
+                                Navigator.of(sheetCtx).pop();
+                              }
+                            } catch (e) {
+                              setSheetState(() => saving = false);
+                              if (sheetCtx.mounted) {
+                                ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                                  SnackBar(content: Text('$e')),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    nameCtrl.dispose();
+    descCtrl.dispose();
+    industryCtrl.dispose();
+    cityCtrl.dispose();
+    stateCtrl.dispose();
+    countryCtrl.dispose();
   }
 
   Future<void> _confirmLogout() async {
@@ -272,6 +463,39 @@ class _ProfilePageState extends State<ProfilePage> {
                         Text(
                           'Member since ${DateFormatter.formatDate(user.createdAt)}',
                           style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            Chip(
+                              avatar: Icon(
+                                user.isAdmin
+                                    ? Icons.admin_panel_settings_outlined
+                                    : Icons.person_outline,
+                                size: 16,
+                              ),
+                              label: Text(user.role.label),
+                            ),
+                            if (user.displayOrganisationName.isNotEmpty)
+                              ActionChip(
+                                avatar: (user.organisation?.logo != null &&
+                                        user.organisation!.logo!.isNotEmpty)
+                                    ? CircleAvatar(
+                                        backgroundImage: NetworkImage(
+                                          user.organisation!.logo!,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.business_outlined,
+                                        size: 16,
+                                      ),
+                                label: Text(user.displayOrganisationName),
+                                onPressed: () => _showOrganisationDialog(user),
+                              ),
+                          ],
                         ),
                       ],
                     ),

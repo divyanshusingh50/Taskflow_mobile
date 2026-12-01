@@ -219,13 +219,10 @@ class ProjectMembersBloc
         event.projectId,
         AddProjectMemberRequest(userId: event.userId),
       );
-      if (_activityRepository != null &&
-          event.actorUserId != null &&
-          event.actorUserId!.isNotEmpty) {
+      if (_activityRepository != null) {
         try {
           await _activityRepository.logActivity(
             CreateActivityRequest(
-              user: event.actorUserId!,
               project: event.projectId,
               action: ActivityAction.memberAdded,
               entityType: ActivityEntityType.member,
@@ -269,13 +266,10 @@ class ProjectMembersBloc
         event.projectId,
         event.userId,
       );
-      if (_activityRepository != null &&
-          event.actorUserId != null &&
-          event.actorUserId!.isNotEmpty) {
+      if (_activityRepository != null) {
         try {
           await _activityRepository.logActivity(
             CreateActivityRequest(
-              user: event.actorUserId!,
               project: event.projectId,
               action: ActivityAction.memberRemoved,
               entityType: ActivityEntityType.member,

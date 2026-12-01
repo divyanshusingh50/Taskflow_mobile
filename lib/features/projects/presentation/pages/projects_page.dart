@@ -32,11 +32,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
     if (bloc.state.status == ProjectsLoadStatus.initial) {
       bloc.add(const ProjectsRequested());
     }
-    final userId = context.read<AuthBloc>().currentUser?.id ?? '';
-    if (userId.isNotEmpty) {
+    if (context.read<AuthBloc>().currentUser != null) {
       context
           .read<NotificationsBloc>()
-          .add(NotificationUnreadCountRequested(recipientId: userId));
+          .add(const NotificationUnreadCountRequested());
     }
     _scrollController.addListener(_onScroll);
   }
@@ -68,10 +67,48 @@ class _ProjectsPageState extends State<ProjectsPage> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthBloc>().currentUser;
+    final isAdmin = user?.isAdmin ?? false;
+    final orgName = user?.displayOrganisationName ?? '';
+    final orgLogo = user?.organisation?.logo;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Projects'),
+        title: orgName.isEmpty
+            ? const Text('Projects')
+            : Row(
+                children: [
+                  if (orgLogo != null && orgLogo.isNotEmpty) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        orgLogo,
+                        width: 28,
+                        height: 28,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.business_outlined,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Projects'),
+                        Text(
+                          orgName,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
         actions: [
           if (user != null)
             Padding(
@@ -87,15 +124,18 @@ class _ProjectsPageState extends State<ProjectsPage> {
             ),
         ],
       ),
-      floatingActionButton: SizedBox(
-        width: 52,
-        height: 52,
-        child: FloatingActionButton(
-          tooltip: 'New Project',
-          onPressed: () => context.push(RoutePaths.createProject),
-          child: const Icon(Icons.add),
-        ),
-      ),
+      floatingActionButton: isAdmin
+          ? SizedBox(
+              width: 52,
+              height: 52,
+              child: FloatingActionButton(
+                heroTag: 'projects_fab',
+                tooltip: 'New Project',
+                onPressed: () => context.push(RoutePaths.createProject),
+                child: const Icon(Icons.add),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           Padding(
@@ -176,11 +216,14 @@ class _ProjectsPageState extends State<ProjectsPage> {
                     state.items.isEmpty) {
                   return EmptyStateView(
                     title: 'No projects found',
-                    message:
-                        'Create a project to organize tasks and collaborate with your team.',
+                    message: isAdmin
+                        ? 'Create a project to organize tasks and collaborate with your team.'
+                        : 'No projects are available in your organisation yet.',
                     icon: Icons.folder_open_outlined,
-                    actionLabel: 'Create Project',
-                    onAction: () => context.push(RoutePaths.createProject),
+                    actionLabel: isAdmin ? 'Create Project' : null,
+                    onAction: isAdmin
+                        ? () => context.push(RoutePaths.createProject)
+                        : null,
                   );
                 }
 

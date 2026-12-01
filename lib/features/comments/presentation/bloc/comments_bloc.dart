@@ -26,7 +26,7 @@ class CommentsRequested extends CommentsEvent {
 class CommentAdded extends CommentsEvent {
   const CommentAdded({
     required this.taskId,
-    required this.userId,
+    this.userId = '',
     required this.message,
   });
 
@@ -111,14 +111,12 @@ class CommentsBloc extends Bloc<CommentsEvent, CommentsState> {
     try {
       final created = await _commentsRepository.addComment(
         taskId: event.taskId,
-        userId: event.userId,
         message: event.message,
       );
-      if (_activityRepository != null && event.userId.isNotEmpty) {
+      if (_activityRepository != null) {
         try {
           await _activityRepository.logActivity(
             CreateActivityRequest(
-              user: event.userId,
               task: event.taskId,
               action: ActivityAction.commented,
               entityType: ActivityEntityType.comment,

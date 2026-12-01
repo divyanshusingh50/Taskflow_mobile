@@ -12,14 +12,29 @@ class SecureTokenStorage implements TokenStorage {
 
   static const String _tokenKey = 'taskflow_access_token';
   final FlutterSecureStorage _storage;
+  String? _cachedToken;
 
   @override
-  Future<String?> readToken() => _storage.read(key: _tokenKey);
+  Future<String?> readToken() async {
+    if (_cachedToken != null && _cachedToken!.isNotEmpty) {
+      return _cachedToken;
+    }
+    final stored = await _storage.read(key: _tokenKey);
+    if (stored != null && stored.isNotEmpty) {
+      _cachedToken = stored;
+    }
+    return stored;
+  }
 
   @override
-  Future<void> saveToken(String token) =>
-      _storage.write(key: _tokenKey, value: token);
+  Future<void> saveToken(String token) async {
+    _cachedToken = token;
+    await _storage.write(key: _tokenKey, value: token);
+  }
 
   @override
-  Future<void> clearToken() => _storage.delete(key: _tokenKey);
+  Future<void> clearToken() async {
+    _cachedToken = null;
+    await _storage.delete(key: _tokenKey);
+  }
 }

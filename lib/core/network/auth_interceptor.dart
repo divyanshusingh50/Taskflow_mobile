@@ -43,10 +43,11 @@ class AuthInterceptor extends Interceptor {
   ) async {
     if (err.response?.statusCode == 401) {
       final path = err.requestOptions.path;
+      final skipRedirect = err.requestOptions.extra['skipAuthRedirect'] == true;
       final isPublic = ApiEndpoints.publicEndpoints.any(
         (endpoint) => path == endpoint || path.endsWith(endpoint),
       );
-      if (!isPublic) {
+      if (!isPublic && !skipRedirect) {
         await _tokenStorage.clearToken();
         await _onUnauthorized?.call();
       }

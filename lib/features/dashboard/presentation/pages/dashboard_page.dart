@@ -27,11 +27,10 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     context.read<DashboardBloc>().add(const DashboardRequested());
-    final userId = context.read<AuthBloc>().currentUser?.id ?? '';
-    if (userId.isNotEmpty) {
+    if (context.read<AuthBloc>().currentUser != null) {
       context
           .read<NotificationsBloc>()
-          .add(NotificationUnreadCountRequested(recipientId: userId));
+          .add(const NotificationUnreadCountRequested());
     }
   }
 
@@ -64,8 +63,11 @@ class _DashboardPageState extends State<DashboardPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    'Workspace overview',
+                    (user != null && user.displayOrganisationName.isNotEmpty)
+                        ? user.displayOrganisationName
+                        : 'Workspace overview',
                     style: Theme.of(context).textTheme.bodySmall,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
@@ -123,11 +125,10 @@ class _DashboardPageState extends State<DashboardPage> {
               context
                   .read<DashboardBloc>()
                   .add(const DashboardRequested(refresh: true));
-              final uid = context.read<AuthBloc>().currentUser?.id ?? '';
-              if (uid.isNotEmpty) {
+              if (context.read<AuthBloc>().currentUser != null) {
                 context
                     .read<NotificationsBloc>()
-                    .add(NotificationUnreadCountRequested(recipientId: uid));
+                    .add(const NotificationUnreadCountRequested());
               }
             },
             child: ListView(
@@ -153,30 +154,34 @@ class _DashboardPageState extends State<DashboardPage> {
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            'Create your first project or task to start tracking progress.',
+                          Text(
+                            (user?.isAdmin ?? false)
+                                ? 'Create your first project or task to start tracking progress.'
+                                : 'Projects and tasks assigned to your team will appear here.',
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: PrimaryButton(
-                                  label: 'New Project',
-                                  onPressed: () =>
-                                      context.push(RoutePaths.createProject),
+                          if (user?.isAdmin ?? false) ...[
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: PrimaryButton(
+                                    label: 'New Project',
+                                    onPressed: () =>
+                                        context.push(RoutePaths.createProject),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: SecondaryButton(
-                                  label: 'New Task',
-                                  onPressed: () =>
-                                      context.push(RoutePaths.createTask),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: SecondaryButton(
+                                    label: 'New Task',
+                                    onPressed: () =>
+                                        context.push(RoutePaths.createTask),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

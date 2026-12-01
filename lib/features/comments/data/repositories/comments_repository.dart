@@ -17,7 +17,7 @@ abstract class CommentsRepository {
 
   Future<CommentModel> addComment({
     required String taskId,
-    required String userId,
+    String? userId,
     required String message,
   });
 }
@@ -54,9 +54,8 @@ class CommentsRepositoryImpl implements CommentsRepository {
         CommentModel.fromJson,
       );
       final userMap = await _loadUserMap();
-      // API_GUIDE.md note: GET /api/comments/:id/comments currently returns all comments; filter by taskId.
       final filtered = parsed.items
-          .where((c) => c.taskId == taskId)
+          .where((c) => c.taskId.isEmpty || c.taskId == taskId)
           .map((c) {
             final resolvedUser = userMap[c.user.id];
             return resolvedUser != null ? c.copyWith(user: resolvedUser) : c;
@@ -79,15 +78,13 @@ class CommentsRepositoryImpl implements CommentsRepository {
   @override
   Future<CommentModel> addComment({
     required String taskId,
-    required String userId,
+    String? userId,
     required String message,
   }) async {
     try {
       final response = await _dioClient.post(
         ApiEndpoints.taskComments(taskId),
         data: CreateCommentRequest(
-          task: taskId,
-          user: userId,
           message: message.trim(),
         ).toJson(),
       );

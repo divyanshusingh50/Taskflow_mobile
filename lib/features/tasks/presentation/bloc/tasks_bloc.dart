@@ -151,6 +151,10 @@ class TaskQuickStatusUpdated extends TasksEvent {
   List<Object?> get props => [taskId, status];
 }
 
+class TasksReset extends TasksEvent {
+  const TasksReset();
+}
+
 enum TasksLoadStatus { initial, loading, loaded, empty, failure }
 
 class TasksState extends Equatable {
@@ -223,6 +227,7 @@ class TasksBloc extends Bloc<TasksEvent, TasksState> {
     on<TasksFiltersApplied>(_onFiltersApplied);
     on<TasksFiltersReset>(_onFiltersReset);
     on<TaskQuickStatusUpdated>(_onQuickStatusUpdated);
+    on<TasksReset>((_, emit) => emit(const TasksState()));
   }
 
   final TasksRepository _tasksRepository;

@@ -46,8 +46,15 @@ class DioClient {
   Future<Response<dynamic>> get(
     String path, {
     Map<String, dynamic>? queryParameters,
+    Options? options,
   }) async {
-    return _guard(() => _dio.get(path, queryParameters: _cleanQuery(queryParameters)));
+    return _guard(
+      () => _dio.get(
+        path,
+        queryParameters: _cleanQuery(queryParameters),
+        options: options,
+      ),
+    );
   }
 
   Future<Response<dynamic>> post(

@@ -15,6 +15,8 @@ class ActivityLogModel extends Equatable {
   const ActivityLogModel({
     required this.id,
     required this.user,
+    this.userId = '',
+    this.organisationId = '',
     this.projectId,
     this.projectSummary,
     this.taskId,
@@ -30,6 +32,8 @@ class ActivityLogModel extends Equatable {
   @JsonKey(name: '_id')
   final String id;
   final UserSummaryModel user;
+  final String userId;
+  final String organisationId;
   @JsonKey(name: 'project')
   final String? projectId;
   @JsonKey(includeToJson: false)
@@ -48,9 +52,12 @@ class ActivityLogModel extends Equatable {
   factory ActivityLogModel.fromJson(Map<String, dynamic> json) {
     final rawProject = json['project'];
     final rawTask = json['task'];
+    final parsedUser = UserSummaryModel.fromDynamic(json['user']);
     return ActivityLogModel(
       id: readEntityId(json),
-      user: UserSummaryModel.fromDynamic(json['user']),
+      user: parsedUser,
+      userId: safeString(json['userId'], parsedUser.id),
+      organisationId: readRefId(json['organisationId']) ?? '',
       projectId: readRefId(rawProject),
       projectSummary:
           rawProject is Map ? ProjectSummaryModel.fromDynamic(rawProject) : null,
@@ -73,6 +80,8 @@ class ActivityLogModel extends Equatable {
   List<Object?> get props => [
         id,
         user,
+        userId,
+        organisationId,
         projectId,
         projectSummary,
         taskId,
@@ -91,7 +100,6 @@ class ActivityLogModel extends Equatable {
 @ActivityEntityTypeConverter()
 class CreateActivityRequest {
   const CreateActivityRequest({
-    required this.user,
     required this.action,
     required this.description,
     this.project,
@@ -100,7 +108,6 @@ class CreateActivityRequest {
     this.metadata,
   });
 
-  final String user;
   final ActivityAction action;
   final String description;
   final String? project;

@@ -14,9 +14,13 @@ Map<String, dynamic> _$UserModelToJson(UserModel instance) => <String, dynamic>{
   'email': instance.email,
   'profileImage': instance.profileImage,
   'role': const UserRoleConverter().toJson(instance.role),
+  'organisationId': instance.organisationId,
+  'organisationName': instance.organisationName,
   'isActive': instance.isActive,
   'createdAt': instance.createdAt.toIso8601String(),
   'updatedAt': instance.updatedAt?.toIso8601String(),
+  'isAdmin': instance.isAdmin,
+  'displayOrganisationName': instance.displayOrganisationName,
   'props': instance.props,
 };
 
@@ -46,8 +50,11 @@ RegisterRequestModel _$RegisterRequestModelFromJson(
   name: json['name'] as String,
   email: json['email'] as String,
   password: json['password'] as String,
+  organisationId: json['organisationId'] as String,
   profileImage: json['profileImage'] as String?,
-  role: const UserRoleConverter().fromJson(json['role']),
+  role: json['role'] == null
+      ? UserRole.user
+      : const UserRoleConverter().fromJson(json['role']),
 );
 
 Map<String, dynamic> _$RegisterRequestModelToJson(
@@ -56,17 +63,10 @@ Map<String, dynamic> _$RegisterRequestModelToJson(
   'name': instance.name,
   'email': instance.email,
   'password': instance.password,
-  'profileImage': instance.profileImage,
-  'role': _$JsonConverterToJson<dynamic, UserRole>(
-    instance.role,
-    const UserRoleConverter().toJson,
-  ),
+  'organisationId': instance.organisationId,
+  'profileImage': ?instance.profileImage,
+  'role': const UserRoleConverter().toJson(instance.role),
 };
-
-Json? _$JsonConverterToJson<Json, Value>(
-  Value? value,
-  Json? Function(Value value) toJson,
-) => value == null ? null : toJson(value);
 
 LoginRequestModel _$LoginRequestModelFromJson(Map<String, dynamic> json) =>
     LoginRequestModel(

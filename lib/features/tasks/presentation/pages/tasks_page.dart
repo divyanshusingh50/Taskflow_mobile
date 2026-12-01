@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:taskflow_mobile/app/route_paths.dart';
 import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
+import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_bloc.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/bloc/tasks_bloc.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/widgets/filter_bottom_sheet.dart';
@@ -79,9 +80,26 @@ class _TasksPageState extends State<TasksPage> {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthBloc>().currentUser;
+    final isAdmin = user?.isAdmin ?? false;
+    final orgName = user?.displayOrganisationName ?? '';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Tasks'),
+        title: orgName.isEmpty
+            ? const Text('My Tasks')
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('My Tasks'),
+                  Text(
+                    orgName,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
         actions: [
           IconButton(
             tooltip: 'Kanban Board',
@@ -104,20 +122,25 @@ class _TasksPageState extends State<TasksPage> {
           ),
         ],
       ),
-      floatingActionButton: SizedBox(
-        width: 52,
-        height: 52,
-        child: FloatingActionButton(
-          tooltip: 'New Task',
-          onPressed: () async {
-            final created = await context.push<bool>(RoutePaths.createTask);
-            if (created == true && context.mounted) {
-              context.read<TasksBloc>().add(const TasksRequested(refresh: true));
-            }
-          },
-          child: const Icon(Icons.add),
-        ),
-      ),
+      floatingActionButton: isAdmin
+          ? SizedBox(
+              width: 52,
+              height: 52,
+              child: FloatingActionButton(
+                heroTag: 'tasks_fab',
+                tooltip: 'New Task',
+                onPressed: () async {
+                  final created = await context.push<bool>(RoutePaths.createTask);
+                  if (created == true && context.mounted) {
+                    context
+                        .read<TasksBloc>()
+                        .add(const TasksRequested(refresh: true));
+                  }
+                },
+                child: const Icon(Icons.add),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           Padding(
@@ -208,20 +231,24 @@ class _TasksPageState extends State<TasksPage> {
                     title: 'No tasks found',
                     message: state.filters.hasActiveFilters
                         ? 'Try clearing your filters or search query.'
-                        : 'Create your first task to get started.',
+                        : (isAdmin
+                            ? 'Create your first task to get started.'
+                            : 'No tasks match your view yet.'),
                     icon: Icons.task_alt_outlined,
                     actionLabel: state.filters.hasActiveFilters
                         ? 'Clear Filters'
-                        : 'Create Task',
-                    onAction: () {
-                      if (state.filters.hasActiveFilters) {
-                        context
-                            .read<TasksBloc>()
-                            .add(const TasksFiltersReset());
-                      } else {
-                        context.push(RoutePaths.createTask);
-                      }
-                    },
+                        : (isAdmin ? 'Create Task' : null),
+                    onAction: state.filters.hasActiveFilters || isAdmin
+                        ? () {
+                            if (state.filters.hasActiveFilters) {
+                              context
+                                  .read<TasksBloc>()
+                                  .add(const TasksFiltersReset());
+                            } else {
+                              context.push(RoutePaths.createTask);
+                            }
+                          }
+                        : null,
                   );
                 }
 

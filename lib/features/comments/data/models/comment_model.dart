@@ -12,6 +12,7 @@ class CommentModel extends Equatable {
     required this.id,
     required this.taskId,
     this.taskRef,
+    this.organisationId = '',
     required this.user,
     required this.message,
     this.isEdited = false,
@@ -25,6 +26,7 @@ class CommentModel extends Equatable {
   final String taskId;
   @JsonKey(includeToJson: false)
   final TaskRefModel? taskRef;
+  final String organisationId;
   final UserSummaryModel user;
   final String message;
   final bool isEdited;
@@ -36,6 +38,7 @@ class CommentModel extends Equatable {
       id: id,
       taskId: taskId,
       taskRef: taskRef,
+      organisationId: organisationId,
       user: user ?? this.user,
       message: message,
       isEdited: isEdited,
@@ -50,6 +53,7 @@ class CommentModel extends Equatable {
       id: readEntityId(json),
       taskId: readRefId(rawTask) ?? '',
       taskRef: rawTask is Map ? TaskRefModel.fromDynamic(rawTask) : null,
+      organisationId: readRefId(json['organisationId']) ?? '',
       user: UserSummaryModel.fromDynamic(json['user']),
       message: safeString(json['message']),
       isEdited: safeBool(json['isEdited'], false),
@@ -65,6 +69,7 @@ class CommentModel extends Equatable {
         id,
         taskId,
         taskRef,
+        organisationId,
         user,
         message,
         isEdited,
@@ -75,17 +80,9 @@ class CommentModel extends Equatable {
 
 @JsonSerializable()
 class CreateCommentRequest {
-  const CreateCommentRequest({
-    required this.task,
-    required this.user,
-    required this.message,
-    this.isEdited = false,
-  });
+  const CreateCommentRequest({required this.message});
 
-  final String task;
-  final String user;
   final String message;
-  final bool isEdited;
 
   factory CreateCommentRequest.fromJson(Map<String, dynamic> json) =>
       _$CreateCommentRequestFromJson(json);

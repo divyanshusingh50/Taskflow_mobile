@@ -12,7 +12,11 @@ abstract class ProfileRepository {
     required String name,
     String? profileImage,
   });
-  Future<List<UserModel>> getAllUsers({bool forceRefresh = false});
+  Future<List<UserModel>> getAllUsers({
+    bool forceRefresh = false,
+    String? search,
+  });
+  void clearCache();
   Future<UserModel> createUser({
     required String name,
     required String email,
@@ -77,12 +81,25 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
-  Future<List<UserModel>> getAllUsers({bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedUsers != null) {
+  void clearCache() {
+    _cachedUsers = null;
+  }
+
+  @override
+  Future<List<UserModel>> getAllUsers({
+    bool forceRefresh = false,
+    String? search,
+  }) async {
+    final trimmedSearch = search?.trim();
+    final hasSearch = trimmedSearch != null && trimmedSearch.isNotEmpty;
+    if (!hasSearch && !forceRefresh && _cachedUsers != null) {
       return _cachedUsers!;
     }
     try {
-      final response = await _dioClient.get(ApiEndpoints.users);
+      final response = await _dioClient.get(
+        ApiEndpoints.users,
+        queryParameters: hasSearch ? {'search': trimmedSearch} : null,
+      );
       final users = ApiResponseParser.extractData(
         response.data,
         (data) => (data as List)
@@ -90,7 +107,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
             .map((e) => UserModel.fromJson(safeMap(e)))
             .toList(),
       );
-      _cachedUsers = users;
+      if (!hasSearch) {
+        _cachedUsers = users;
+      }
       return users;
     } catch (e) {
       throw Failure.fromException(e);
@@ -131,8 +150,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
     String? excludeUserId,
     Set<String> excludeUserIds = const {},
   }) async {
-    final users = await getAllUsers(forceRefresh: true);
     final normalized = query.trim().toLowerCase();
+    final users = await getAllUsers(
+      forceRefresh: true,
+      search: normalized.isEmpty ? null : query.trim(),
+    );
     return users
         .where((u) {
           if (!u.isActive) return false;

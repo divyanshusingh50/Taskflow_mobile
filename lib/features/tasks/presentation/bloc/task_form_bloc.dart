@@ -163,7 +163,7 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
     };
     if (byId.isEmpty) {
       try {
-        final users = await _profileRepository.getAllUsers();
+        final users = await _profileRepository.getAllUsers(forceRefresh: true);
         for (final u in users) {
           byId[u.id] = u.toSummary();
         }
@@ -240,7 +240,6 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
                 title: trimmedTitle,
                 description: effectiveDesc,
                 projectId: event.projectId,
-                createdBy: event.createdBy,
                 assignedTo: event.assignedTo,
                 priority: event.priority,
                 status: event.status,
@@ -261,11 +260,10 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
               ),
             );
 
-      if (_activityRepository != null && event.createdBy.isNotEmpty) {
+      if (_activityRepository != null) {
         try {
           await _activityRepository.logActivity(
             CreateActivityRequest(
-              user: event.createdBy,
               project: saved.project.id,
               task: saved.id,
               action: event.taskId == null

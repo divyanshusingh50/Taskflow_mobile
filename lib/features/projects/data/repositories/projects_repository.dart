@@ -80,7 +80,16 @@ class ProjectsRepositoryImpl implements ProjectsRepository {
     String? sort,
   }) async {
     try {
-      final response = await _dioClient.get(ApiEndpoints.projects);
+      final queryParams = <String, dynamic>{
+        if (status != null && status != ProjectStatus.unknown)
+          'status': status.name,
+        if (search != null && search.trim().isNotEmpty)
+          'search': search.trim(),
+      };
+      final response = await _dioClient.get(
+        ApiEndpoints.projects,
+        queryParameters: queryParams.isEmpty ? null : queryParams,
+      );
       final parsed = ApiResponseParser.extractPaginated(
         response.data,
         ProjectModel.fromJson,

@@ -33,6 +33,10 @@ class AnalyticsRequested extends DashboardEvent {
   List<Object?> get props => [period, projectId];
 }
 
+class DashboardReset extends DashboardEvent {
+  const DashboardReset();
+}
+
 enum DashboardStatus { initial, loading, loaded, failure }
 
 class DashboardState extends Equatable {
@@ -96,6 +100,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         super(const DashboardState()) {
     on<DashboardRequested>(_onDashboardRequested);
     on<AnalyticsRequested>(_onAnalyticsRequested);
+    on<DashboardReset>((_, emit) => emit(const DashboardState()));
   }
 
   final DashboardRepository _dashboardRepository;

@@ -9,15 +9,15 @@ import 'package:taskflow_mobile/features/notifications/data/models/notification_
 
 abstract class NotificationsRepository {
   Future<PaginatedResponse<NotificationModel>> getNotifications({
-    required String recipientId,
+    String? recipientId,
     int page = AppConstants.defaultPage,
     int limit = AppConstants.defaultPageSize,
     bool? isRead,
   });
 
-  Future<int> getUnreadCount({required String recipientId});
+  Future<int> getUnreadCount({String? recipientId});
   Future<NotificationModel> markAsRead(String id, {String? recipientId});
-  Future<int> markAllAsRead({required String recipientId});
+  Future<int> markAllAsRead({String? recipientId});
 }
 
 class NotificationsRepositoryImpl implements NotificationsRepository {
@@ -28,7 +28,7 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
 
   @override
   Future<PaginatedResponse<NotificationModel>> getNotifications({
-    required String recipientId,
+    String? recipientId,
     int page = AppConstants.defaultPage,
     int limit = AppConstants.defaultPageSize,
     bool? isRead,
@@ -37,7 +37,6 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
       final response = await _dioClient.get(
         ApiEndpoints.notifications,
         queryParameters: {
-          'recipientId': recipientId,
           'page': page,
           'limit': limit,
           'isRead': ?isRead,
@@ -60,11 +59,10 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   }
 
   @override
-  Future<int> getUnreadCount({required String recipientId}) async {
+  Future<int> getUnreadCount({String? recipientId}) async {
     try {
       final response = await _dioClient.get(
         ApiEndpoints.unreadNotificationCount,
-        queryParameters: {'recipientId': recipientId},
       );
       return ApiResponseParser.extractData(
         response.data,
@@ -77,7 +75,6 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
         },
       );
     } on ApiException catch (e) {
-      // Notification router may not be mounted in server.js yet.
       if (e.statusCode == 404) return 0;
       throw Failure.fromException(e);
     } catch (e) {
@@ -91,11 +88,8 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
     String? recipientId,
   }) async {
     try {
-      final response = await _dioClient.put(
+      final response = await _dioClient.patch(
         ApiEndpoints.markNotificationRead(id),
-        data: {
-          'recipientId': ?recipientId,
-        },
       );
       return ApiResponseParser.extractData(
         response.data,
@@ -107,11 +101,10 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   }
 
   @override
-  Future<int> markAllAsRead({required String recipientId}) async {
+  Future<int> markAllAsRead({String? recipientId}) async {
     try {
-      final response = await _dioClient.put(
+      final response = await _dioClient.patch(
         ApiEndpoints.markAllNotificationsRead,
-        data: {'recipientId': recipientId},
       );
       return ApiResponseParser.extractData(
         response.data,

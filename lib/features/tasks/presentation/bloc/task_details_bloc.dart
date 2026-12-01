@@ -182,27 +182,24 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
     try {
       final updated =
           await _tasksRepository.updateTaskStatus(event.taskId, event.status);
-      if (event.actorUserId != null && event.actorUserId!.isNotEmpty) {
-        try {
-          await _activityRepository.logActivity(
-            CreateActivityRequest(
-              user: event.actorUserId!,
-              project: updated.project.id,
-              task: updated.id,
-              action: event.status == TaskStatus.completed
-                  ? ActivityAction.completed
-                  : ActivityAction.statusChanged,
-              entityType: ActivityEntityType.task,
-              description:
-                  'Changed "${updated.title}" status to ${event.status.label}',
-              metadata: {
-                if (prevStatus != null) 'previousStatus': prevStatus.apiValue,
-                'newStatus': event.status.apiValue,
-              },
-            ),
-          );
-        } catch (_) {}
-      }
+      try {
+        await _activityRepository.logActivity(
+          CreateActivityRequest(
+            project: updated.project.id,
+            task: updated.id,
+            action: event.status == TaskStatus.completed
+                ? ActivityAction.completed
+                : ActivityAction.statusChanged,
+            entityType: ActivityEntityType.task,
+            description:
+                'Changed "${updated.title}" status to ${event.status.label}',
+            metadata: {
+              if (prevStatus != null) 'previousStatus': prevStatus.apiValue,
+              'newStatus': event.status.apiValue,
+            },
+          ),
+        );
+      } catch (_) {}
       final actPage = await _activityRepository
           .getActivity(taskId: event.taskId, limit: 20)
           .catchError(
@@ -232,22 +229,19 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
     try {
       final updated =
           await _tasksRepository.assignTask(event.taskId, event.assignedTo);
-      if (event.actorUserId != null && event.actorUserId!.isNotEmpty) {
-        try {
-          await _activityRepository.logActivity(
-            CreateActivityRequest(
-              user: event.actorUserId!,
-              project: updated.project.id,
-              task: updated.id,
-              action: ActivityAction.assigned,
-              entityType: ActivityEntityType.task,
-              description: updated.assignedTo != null
-                  ? 'Assigned "${updated.title}" to ${updated.assignedTo!.name}'
-                  : 'Unassigned "${updated.title}"',
-            ),
-          );
-        } catch (_) {}
-      }
+      try {
+        await _activityRepository.logActivity(
+          CreateActivityRequest(
+            project: updated.project.id,
+            task: updated.id,
+            action: ActivityAction.assigned,
+            entityType: ActivityEntityType.task,
+            description: updated.assignedTo != null
+                ? 'Assigned "${updated.title}" to ${updated.assignedTo!.name}'
+                : 'Unassigned "${updated.title}"',
+          ),
+        );
+      } catch (_) {}
       final actPage = await _activityRepository
           .getActivity(taskId: event.taskId, limit: 20)
           .catchError(

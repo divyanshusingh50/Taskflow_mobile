@@ -7,6 +7,7 @@ import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/comments/data/models/comment_model.dart';
 import 'package:taskflow_mobile/features/dashboard/data/models/dashboard_models.dart';
 import 'package:taskflow_mobile/features/notifications/data/models/notification_model.dart';
+import 'package:taskflow_mobile/features/organisations/data/models/organisation_model.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 
@@ -256,18 +257,79 @@ void main() {
         title: 'Build UI',
         description: 'Screens',
         projectId: 'p1',
-        createdBy: 'u1',
       );
       expect(taskReq.toJson()['project'], 'p1');
-      expect(taskReq.toJson()['createdBy'], 'u1');
+      expect(taskReq.toJson().containsKey('createdBy'), isFalse);
 
       const commentReq = CreateCommentRequest(
-        task: 't1',
-        user: 'u1',
         message: 'Looks good',
       );
-      expect(commentReq.toJson()['task'], 't1');
-      expect(commentReq.toJson()['user'], 'u1');
+      expect(commentReq.toJson(), {'message': 'Looks good'});
+    });
+
+    test('parses OrganisationModel, WorkType, and UserModel multi-tenant org fields',
+        () {
+      final org = OrganisationModel.fromJson({
+        '_id': 'org123',
+        'name': 'Acme Corp',
+        'description': 'Cloud engineering',
+        'workType': 'IT_SOFTWARE',
+        'industry': 'Enterprise SaaS',
+        'location': {
+          'city': 'Bengaluru',
+          'state': 'Karnataka',
+          'country': 'India',
+        },
+        'isActive': true,
+      });
+      expect(org.id, 'org123');
+      expect(org.workType, WorkType.itSoftware);
+      expect(org.location.formatted, 'Bengaluru, Karnataka, India');
+
+      final orgUser = UserModel.fromJson({
+        '_id': 'u-org-admin',
+        'name': 'Maya Rao',
+        'email': 'maya@acme.com',
+        'role': 'org_admin',
+        'organisationId': {
+          '_id': 'org123',
+          'name': 'Acme Corp',
+          'workType': 'IT_SOFTWARE',
+        },
+      });
+      expect(orgUser.role, UserRole.orgAdmin);
+      expect(orgUser.isAdmin, isTrue);
+      expect(orgUser.organisationId, 'org123');
+      expect(orgUser.displayOrganisationName, 'Acme Corp');
+
+      final regularUser = UserModel.fromJson({
+        '_id': 'u-user',
+        'name': 'Sam Lee',
+        'email': 'sam@acme.com',
+        'role': 'user',
+        'organisationId': 'org123',
+      });
+      expect(regularUser.isAdmin, isFalse);
+      expect(regularUser.organisationId, 'org123');
+
+      final regReq = const OrganisationRegisterRequest(
+        name: 'Acme Corp',
+        description: 'Cloud engineering',
+        location: LocationModel(
+          city: 'Bengaluru',
+          state: 'Karnataka',
+          country: 'India',
+        ),
+        workType: WorkType.itSoftware,
+        industry: 'Enterprise SaaS',
+        admin: OrganisationAdminPayload(
+          name: 'Maya Rao',
+          email: 'maya@acme.com',
+          password: 'Password123',
+        ),
+      ).toJson();
+      expect(regReq['workType'], 'IT_SOFTWARE');
+      expect((regReq['admin'] as Map)['email'], 'maya@acme.com');
     });
   });
 }

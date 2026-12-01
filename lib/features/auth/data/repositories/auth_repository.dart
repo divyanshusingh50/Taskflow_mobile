@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:taskflow_mobile/core/constants/api_endpoints.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/json_helpers.dart';
@@ -51,9 +52,32 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
+  String _extractToken(
+    Map<String, dynamic> rootMap,
+    Map<String, dynamic> payload,
+    Headers headers,
+  ) {
+    final direct = safeString(
+      payload['accessToken'] ??
+          payload['token'] ??
+          payload['jwt'] ??
+          rootMap['accessToken'] ??
+          rootMap['token'] ??
+          rootMap['jwt'],
+    ).trim();
+    if (direct.isNotEmpty) return direct;
+
+    final authHeader = headers.value('authorization')?.trim() ?? '';
+    if (authHeader.toLowerCase().startsWith('bearer ')) {
+      return authHeader.substring(7).trim();
+    }
+    return headers.value('x-auth-token')?.trim() ?? '';
+  }
+
   @override
   Future<AuthResponseModel?> register(RegisterRequestModel request) async {
     try {
+      print('---------${request.toJson()}');
       final response = await _dioClient.post(
         ApiEndpoints.signup,
         data: request.toJson(),
@@ -61,13 +85,42 @@ class AuthRepositoryImpl implements AuthRepository {
       final map = ApiResponseParser.asMap(response.data);
       ApiResponseParser.ensureSuccess(map);
       final payload = map['data'] is Map ? safeMap(map['data']) : map;
-      final token = payload['accessToken'] ?? payload['token'];
-      if (token != null && payload['user'] is Map) {
-        final auth = AuthResponseModel.fromJson(payload);
-        if (auth.accessToken.isNotEmpty) {
-          await _tokenStorage.saveToken(auth.accessToken);
+      final token = _extractToken(map, payload, response.headers);
+
+      if (token.isNotEmpty) {
+        await _tokenStorage.saveToken(token);
+        try {
+          final meResponse = await _dioClient.get(
+            ApiEndpoints.me,
+            options: Options(extra: const {'skipAuthRedirect': true}),
+          );
+          final verifiedUser = ApiResponseParser.extractData(
+            meResponse.data,
+            (data) {
+              final meMap = safeMap(data);
+              final userMap = meMap['user'] is Map ? safeMap(meMap['user']) : meMap;
+              return UserModel.fromJson(userMap);
+            },
+          );
+          return AuthResponseModel(accessToken: token, user: verifiedUser);
+        } catch (_) {
+          // Signup token was rejected by /auth/me; try obtaining a login session.
+          await _tokenStorage.clearToken();
         }
-        return auth;
+      }
+
+      try {
+        final loggedIn = await login(
+          LoginRequestModel(
+            email: request.email,
+            password: request.password,
+          ),
+        );
+        if (loggedIn.accessToken.isNotEmpty) {
+          return loggedIn;
+        }
+      } catch (_) {
+        await _tokenStorage.clearToken();
       }
       return null;
     } catch (e) {

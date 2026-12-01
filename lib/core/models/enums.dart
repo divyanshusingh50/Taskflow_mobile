@@ -1,16 +1,183 @@
 import 'package:json_annotation/json_annotation.dart';
 
+enum WorkType {
+  itSoftware,
+  itServices,
+  consulting,
+  marketing,
+  finance,
+  healthcare,
+  education,
+  manufacturing,
+  construction,
+  retail,
+  other,
+  unknown;
+
+  String get apiValue {
+    switch (this) {
+      case WorkType.itSoftware:
+        return 'IT_SOFTWARE';
+      case WorkType.itServices:
+        return 'IT_SERVICES';
+      case WorkType.consulting:
+        return 'CONSULTING';
+      case WorkType.marketing:
+        return 'MARKETING';
+      case WorkType.finance:
+        return 'FINANCE';
+      case WorkType.healthcare:
+        return 'HEALTHCARE';
+      case WorkType.education:
+        return 'EDUCATION';
+      case WorkType.manufacturing:
+        return 'MANUFACTURING';
+      case WorkType.construction:
+        return 'CONSTRUCTION';
+      case WorkType.retail:
+        return 'RETAIL';
+      case WorkType.other:
+        return 'OTHER';
+      case WorkType.unknown:
+        return 'OTHER';
+    }
+  }
+
+  String get label {
+    switch (this) {
+      case WorkType.itSoftware:
+        return 'IT Software';
+      case WorkType.itServices:
+        return 'IT Services';
+      case WorkType.consulting:
+        return 'Consulting';
+      case WorkType.marketing:
+        return 'Marketing';
+      case WorkType.finance:
+        return 'Finance';
+      case WorkType.healthcare:
+        return 'Healthcare';
+      case WorkType.education:
+        return 'Education';
+      case WorkType.manufacturing:
+        return 'Manufacturing';
+      case WorkType.construction:
+        return 'Construction';
+      case WorkType.retail:
+        return 'Retail';
+      case WorkType.other:
+        return 'Other';
+      case WorkType.unknown:
+        return 'Other';
+    }
+  }
+
+  static List<WorkType> get selectableValues => const [
+        WorkType.itSoftware,
+        WorkType.itServices,
+        WorkType.consulting,
+        WorkType.marketing,
+        WorkType.finance,
+        WorkType.healthcare,
+        WorkType.education,
+        WorkType.manufacturing,
+        WorkType.construction,
+        WorkType.retail,
+        WorkType.other,
+      ];
+
+  static WorkType fromJsonValue(dynamic value) {
+    switch (value?.toString().trim().toUpperCase()) {
+      case 'IT_SOFTWARE':
+        return WorkType.itSoftware;
+      case 'IT_SERVICES':
+        return WorkType.itServices;
+      case 'CONSULTING':
+        return WorkType.consulting;
+      case 'MARKETING':
+        return WorkType.marketing;
+      case 'FINANCE':
+        return WorkType.finance;
+      case 'HEALTHCARE':
+        return WorkType.healthcare;
+      case 'EDUCATION':
+        return WorkType.education;
+      case 'MANUFACTURING':
+        return WorkType.manufacturing;
+      case 'CONSTRUCTION':
+        return WorkType.construction;
+      case 'RETAIL':
+        return WorkType.retail;
+      case 'OTHER':
+        return WorkType.other;
+      default:
+        return WorkType.unknown;
+    }
+  }
+}
+
+class WorkTypeConverter implements JsonConverter<WorkType, dynamic> {
+  const WorkTypeConverter();
+
+  @override
+  WorkType fromJson(dynamic json) => WorkType.fromJsonValue(json);
+
+  @override
+  String toJson(WorkType object) => object.apiValue;
+}
+
 enum UserRole {
   user,
+  orgAdmin,
   admin,
+  superAdmin,
   unknown;
+
+  bool get isAdmin =>
+      this == UserRole.orgAdmin ||
+      this == UserRole.admin ||
+      this == UserRole.superAdmin;
+
+  String get apiValue {
+    switch (this) {
+      case UserRole.user:
+        return 'user';
+      case UserRole.orgAdmin:
+        return 'org_admin';
+      case UserRole.admin:
+        return 'admin';
+      case UserRole.superAdmin:
+        return 'super_admin';
+      case UserRole.unknown:
+        return 'unknown';
+    }
+  }
+
+  String get label {
+    switch (this) {
+      case UserRole.user:
+        return 'User';
+      case UserRole.orgAdmin:
+        return 'Org Admin';
+      case UserRole.admin:
+        return 'Admin';
+      case UserRole.superAdmin:
+        return 'Super Admin';
+      case UserRole.unknown:
+        return 'User';
+    }
+  }
 
   static UserRole fromJsonValue(dynamic value) {
     switch (value?.toString().trim()) {
       case 'user':
         return UserRole.user;
+      case 'org_admin':
+        return UserRole.orgAdmin;
       case 'admin':
         return UserRole.admin;
+      case 'super_admin':
+        return UserRole.superAdmin;
       default:
         return UserRole.unknown;
     }
@@ -24,7 +191,7 @@ class UserRoleConverter implements JsonConverter<UserRole, dynamic> {
   UserRole fromJson(dynamic json) => UserRole.fromJsonValue(json);
 
   @override
-  String toJson(UserRole object) => object.name;
+  String toJson(UserRole object) => object.apiValue;
 }
 
 enum ProjectMemberRole {
@@ -124,7 +291,6 @@ enum TaskStatus {
     }
   }
 
-  /// Matches model_guide.md Mongoose enum: "todo" | "inProgress" | "Completed"
   String get apiValue {
     switch (this) {
       case TaskStatus.todo:

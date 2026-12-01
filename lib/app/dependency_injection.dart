@@ -16,6 +16,7 @@ import 'package:taskflow_mobile/features/dashboard/data/repositories/dashboard_r
 import 'package:taskflow_mobile/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:taskflow_mobile/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:taskflow_mobile/features/notifications/presentation/bloc/notifications_bloc.dart';
+import 'package:taskflow_mobile/features/organisations/data/repositories/organisation_repository.dart';
 import 'package:taskflow_mobile/features/profile/data/repositories/profile_repository.dart';
 import 'package:taskflow_mobile/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
@@ -54,6 +55,12 @@ Future<void> initDependencies({SharedPreferences? sharedPreferences}) async {
   );
   sl.registerLazySingleton<AuthRepository>(
     () => AuthRepositoryImpl(
+      dioClient: sl<DioClient>(),
+      tokenStorage: sl<TokenStorage>(),
+    ),
+  );
+  sl.registerLazySingleton<OrganisationRepository>(
+    () => OrganisationRepositoryImpl(
       dioClient: sl<DioClient>(),
       tokenStorage: sl<TokenStorage>(),
     ),
@@ -97,7 +104,11 @@ Future<void> initDependencies({SharedPreferences? sharedPreferences}) async {
 
   // Shared global BLoCs
   sl.registerLazySingleton<AuthBloc>(
-    () => AuthBloc(authRepository: sl<AuthRepository>()),
+    () => AuthBloc(
+      authRepository: sl<AuthRepository>(),
+      organisationRepository: sl<OrganisationRepository>(),
+      profileRepository: sl<ProfileRepository>(),
+    ),
   );
   sl.registerLazySingleton<SettingsBloc>(
     () => SettingsBloc(

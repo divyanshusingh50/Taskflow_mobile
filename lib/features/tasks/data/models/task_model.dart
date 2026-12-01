@@ -58,6 +58,8 @@ class TaskModel extends Equatable {
     required this.title,
     this.description,
     required this.project,
+    this.organisationId = '',
+    this.organisationName,
     required this.createdBy,
     this.assignedTo,
     this.status = TaskStatus.todo,
@@ -75,6 +77,8 @@ class TaskModel extends Equatable {
   final String title;
   final String? description;
   final ProjectSummaryModel project;
+  final String organisationId;
+  final String? organisationName;
   final UserSummaryModel createdBy;
   final UserSummaryModel? assignedTo;
   final TaskStatus status;
@@ -104,6 +108,8 @@ class TaskModel extends Equatable {
       title: title,
       description: description,
       project: project ?? this.project,
+      organisationId: organisationId,
+      organisationName: organisationName,
       createdBy: createdBy ?? this.createdBy,
       assignedTo: clearAssignedTo ? null : (assignedTo ?? this.assignedTo),
       status: status ?? this.status,
@@ -123,6 +129,8 @@ class TaskModel extends Equatable {
       title: safeString(json['title'], 'Untitled Task'),
       description: safeNullableString(json['description']),
       project: ProjectSummaryModel.fromDynamic(json['project']),
+      organisationId: readRefId(json['organisationId']) ?? '',
+      organisationName: safeNullableString(json['organisationName']),
       createdBy: UserSummaryModel.fromDynamic(json['createdBy']),
       assignedTo: json['assignedTo'] == null
           ? null
@@ -150,6 +158,8 @@ class TaskModel extends Equatable {
         title,
         description,
         project,
+        organisationId,
+        organisationName,
         createdBy,
         assignedTo,
         status,
@@ -171,7 +181,6 @@ class TaskCreateRequest {
     required this.title,
     required this.description,
     required this.projectId,
-    required this.createdBy,
     this.assignedTo,
     this.priority = TaskPriority.medium,
     this.status = TaskStatus.todo,
@@ -183,7 +192,6 @@ class TaskCreateRequest {
   final String description;
   @JsonKey(name: 'project')
   final String projectId;
-  final String createdBy;
   final String? assignedTo;
   final TaskPriority priority;
   final TaskStatus status;
@@ -203,20 +211,25 @@ class TaskUpdateRequest {
   const TaskUpdateRequest({
     this.title,
     this.description,
+    this.projectId,
     this.assignedTo,
     this.priority,
     this.status,
     this.dueDate,
     this.tags,
+    this.isArchived,
   });
 
   final String? title;
   final String? description;
+  @JsonKey(name: 'project')
+  final String? projectId;
   final String? assignedTo;
   final TaskPriority? priority;
   final TaskStatus? status;
   final DateTime? dueDate;
   final List<String>? tags;
+  final bool? isArchived;
 
   factory TaskUpdateRequest.fromJson(Map<String, dynamic> json) =>
       _$TaskUpdateRequestFromJson(json);

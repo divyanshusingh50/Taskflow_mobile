@@ -87,7 +87,8 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = context.watch<AuthBloc>().currentUser?.id ?? '';
+    final currentUser = context.watch<AuthBloc>().currentUser;
+    final isAdmin = currentUser?.isAdmin ?? false;
 
     return BlocConsumer<ProjectDetailsBloc, ProjectDetailsState>(
       listener: (context, state) {
@@ -117,7 +118,7 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
       },
       builder: (context, state) {
         final project = state.project;
-        final canManage = project?.canManage(currentUserId) ?? false;
+        final canManage = isAdmin;
 
         return Scaffold(
           appBar: AppBar(
@@ -170,12 +171,13 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                 ),
             ],
           ),
-          floatingActionButton: project == null
+          floatingActionButton: project == null || !isAdmin
               ? null
               : SizedBox(
                   width: 52,
                   height: 52,
                   child: FloatingActionButton(
+                    heroTag: 'project_details_fab_${project.id}',
                     tooltip: 'Add Task',
                     onPressed: () async {
                       final created = await context.push<bool>(
@@ -353,12 +355,16 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                     state.tasks.isEmpty
                         ? EmptyStateView(
                             title: 'No tasks yet',
-                            message: 'Add the first task to this project.',
+                            message: isAdmin
+                                ? 'Add the first task to this project.'
+                                : 'No tasks have been created in this project yet.',
                             icon: Icons.check_box_outlined,
-                            actionLabel: 'Add Task',
-                            onAction: () => context.push(
-                              '${RoutePaths.createTask}?projectId=${project.id}',
-                            ),
+                            actionLabel: isAdmin ? 'Add Task' : null,
+                            onAction: isAdmin
+                                ? () => context.push(
+                                      '${RoutePaths.createTask}?projectId=${project.id}',
+                                    )
+                                : null,
                           )
                         : ListView.separated(
                             shrinkWrap: true,
@@ -387,17 +393,19 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                       children: [
                         SectionHeader(
                           title: 'Members (${project.members.length})',
-                          actionLabel: 'Manage',
-                          onAction: () async {
-                            await context.push(
-                              RoutePaths.projectMembers(project.id),
-                            );
-                            if (context.mounted) {
-                              context
-                                  .read<ProjectDetailsBloc>()
-                                  .add(ProjectDetailsRequested(project.id));
-                            }
-                          },
+                          actionLabel: isAdmin ? 'Manage' : null,
+                          onAction: isAdmin
+                              ? () async {
+                                  await context.push(
+                                    RoutePaths.projectMembers(project.id),
+                                  );
+                                  if (context.mounted) {
+                                    context
+                                        .read<ProjectDetailsBloc>()
+                                        .add(ProjectDetailsRequested(project.id));
+                                  }
+                                }
+                              : null,
                         ),
                         const SizedBox(height: 8),
                         Card(

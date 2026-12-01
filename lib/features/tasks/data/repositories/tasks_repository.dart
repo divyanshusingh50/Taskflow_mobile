@@ -103,7 +103,20 @@ class TasksRepositoryImpl implements TasksRepository {
     List<String>? tags,
   }) async {
     try {
-      final response = await _dioClient.get(ApiEndpoints.tasks);
+      final queryParams = <String, dynamic>{
+        if (projectId != null && projectId.isNotEmpty) 'project': projectId,
+        if (status != null && status != TaskStatus.unknown)
+          'status': status.apiValue,
+        if (priority != null && priority != TaskPriority.unknown)
+          'priority': priority.name,
+        if (assignedTo != null && assignedTo.isNotEmpty)
+          'assignedTo': assignedTo,
+        'isArchived': false,
+      };
+      final response = await _dioClient.get(
+        ApiEndpoints.tasks,
+        queryParameters: queryParams,
+      );
       final parsed = ApiResponseParser.extractPaginated(
         response.data,
         TaskModel.fromJson,
@@ -245,16 +258,27 @@ class TasksRepositoryImpl implements TasksRepository {
 
   @override
   Future<TaskModel> updateTaskStatus(String id, TaskStatus status) async {
-    // API_GUIDE.md: PATCH /tasks/:id/status is "Under development", so use PUT /tasks/:id.
-    return updateTask(id, TaskUpdateRequest(status: status));
+    try {
+      final response = await _dioClient.patch(
+        ApiEndpoints.taskStatus(id),
+        data: UpdateTaskStatusRequest(status: status).toJson(),
+      );
+      final task = ApiResponseParser.extractData(
+        response.data,
+        (data) => TaskModel.fromJson(safeMap(data)),
+      );
+      final (projectMap, userMap) = await _loadRefMaps();
+      return _enrichTask(task, projectMap, userMap);
+    } catch (e) {
+      throw Failure.fromException(e);
+    }
   }
 
   @override
   Future<TaskModel> assignTask(String id, String? assignedTo) async {
-    // API_GUIDE.md: PATCH /tasks/:id/assign is "Under development", so use PUT /tasks/:id.
     try {
-      final response = await _dioClient.put(
-        ApiEndpoints.taskById(id),
+      final response = await _dioClient.patch(
+        ApiEndpoints.taskAssign(id),
         data: AssignTaskRequest(assignedTo: assignedTo).toJson(),
       );
       final task = ApiResponseParser.extractData(

@@ -84,7 +84,9 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = context.watch<AuthBloc>().currentUser?.id ?? '';
+    final currentUser = context.watch<AuthBloc>().currentUser;
+    final currentUserId = currentUser?.id ?? '';
+    final isAdmin = currentUser?.isAdmin ?? false;
 
     return BlocConsumer<TaskDetailsBloc, TaskDetailsState>(
       listener: (context, state) {
@@ -109,39 +111,41 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
             title: const Text('Task details'),
             actions: [
               if (task != null) ...[
-                IconButton(
-                  tooltip: 'Edit task',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () async {
-                    final edited =
-                        await context.push<bool>(RoutePaths.editTask(task.id));
-                    if (edited == true && context.mounted) {
-                      context
-                          .read<TaskDetailsBloc>()
-                          .add(TaskDetailsRequested(task.id));
-                    }
-                  },
-                ),
+                if (isAdmin)
+                  IconButton(
+                    tooltip: 'Edit task',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () async {
+                      final edited = await context
+                          .push<bool>(RoutePaths.editTask(task.id));
+                      if (edited == true && context.mounted) {
+                        context
+                            .read<TaskDetailsBloc>()
+                            .add(TaskDetailsRequested(task.id));
+                      }
+                    },
+                  ),
                 PopupMenuButton<String>(
                   onSelected: (value) {
                     if (value == 'activity') {
                       context.push('${RoutePaths.activity}?taskId=${task.id}');
-                    } else if (value == 'delete') {
+                    } else if (value == 'delete' && isAdmin) {
                       _confirmArchive(task);
                     }
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
                       value: 'activity',
                       child: Text('Full activity log'),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(
-                        'Delete task',
-                        style: TextStyle(color: Colors.red),
+                    if (isAdmin)
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Delete task',
+                          style: TextStyle(color: Colors.red),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ],
@@ -312,39 +316,42 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                                     }
                                   },
                           ),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<String?>(
-                            initialValue: state.assignableUsers.any(
-                              (u) => u.id == task.assignedTo?.id,
-                            )
-                                ? task.assignedTo?.id
-                                : null,
-                            decoration:
-                                const InputDecoration(labelText: 'Assignee'),
-                            items: [
-                              const DropdownMenuItem(
-                                value: null,
-                                child: Text('Unassigned'),
+                          if (isAdmin) ...[
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String?>(
+                              initialValue: state.assignableUsers.any(
+                                (u) => u.id == task.assignedTo?.id,
+                              )
+                                  ? task.assignedTo?.id
+                                  : null,
+                              decoration: const InputDecoration(
+                                labelText: 'Assignee',
                               ),
-                              ...state.assignableUsers.map(
-                                (u) => DropdownMenuItem(
-                                  value: u.id,
-                                  child: Text(u.name),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: null,
+                                  child: Text('Unassigned'),
                                 ),
-                              ),
-                            ],
-                            onChanged: isUpdating
-                                ? null
-                                : (value) {
-                                    context.read<TaskDetailsBloc>().add(
-                                          TaskAssigneeUpdated(
-                                            taskId: task.id,
-                                            assignedTo: value,
-                                            actorUserId: currentUserId,
-                                          ),
-                                        );
-                                  },
-                          ),
+                                ...state.assignableUsers.map(
+                                  (u) => DropdownMenuItem(
+                                    value: u.id,
+                                    child: Text(u.name),
+                                  ),
+                                ),
+                              ],
+                              onChanged: isUpdating
+                                  ? null
+                                  : (value) {
+                                      context.read<TaskDetailsBloc>().add(
+                                            TaskAssigneeUpdated(
+                                              taskId: task.id,
+                                              assignedTo: value,
+                                              actorUserId: currentUserId,
+                                            ),
+                                          );
+                                    },
+                            ),
+                          ],
                         ],
                       ),
                     ),
