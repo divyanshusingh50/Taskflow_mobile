@@ -14,12 +14,16 @@ sealed class NotificationsEvent extends Equatable {
 }
 
 class NotificationsRequested extends NotificationsEvent {
-  const NotificationsRequested({this.refresh = false});
+  const NotificationsRequested({
+    required this.recipientId,
+    this.refresh = false,
+  });
 
+  final String recipientId;
   final bool refresh;
 
   @override
-  List<Object?> get props => [refresh];
+  List<Object?> get props => [recipientId, refresh];
 }
 
 class NotificationsNextPageRequested extends NotificationsEvent {
@@ -27,20 +31,34 @@ class NotificationsNextPageRequested extends NotificationsEvent {
 }
 
 class NotificationUnreadCountRequested extends NotificationsEvent {
-  const NotificationUnreadCountRequested();
+  const NotificationUnreadCountRequested({required this.recipientId});
+
+  final String recipientId;
+
+  @override
+  List<Object?> get props => [recipientId];
 }
 
 class NotificationMarkedRead extends NotificationsEvent {
-  const NotificationMarkedRead(this.notificationId);
+  const NotificationMarkedRead({
+    required this.notificationId,
+    this.recipientId,
+  });
 
   final String notificationId;
+  final String? recipientId;
 
   @override
-  List<Object?> get props => [notificationId];
+  List<Object?> get props => [notificationId, recipientId];
 }
 
 class AllNotificationsMarkedRead extends NotificationsEvent {
-  const AllNotificationsMarkedRead();
+  const AllNotificationsMarkedRead({required this.recipientId});
+
+  final String recipientId;
+
+  @override
+  List<Object?> get props => [recipientId];
 }
 
 enum NotificationsLoadStatus { initial, loading, loaded, empty, failure }
@@ -106,11 +124,17 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
   }
 
   final NotificationsRepository _notificationsRepository;
+  String _lastRecipientId = '';
 
   Future<void> _onRequested(
     NotificationsRequested event,
     Emitter<NotificationsState> emit,
   ) async {
+    _lastRecipientId = event.recipientId;
+    if (event.recipientId.isEmpty) {
+      emit(state.copyWith(status: NotificationsLoadStatus.empty, items: const []));
+      return;
+    }
     if (!event.refresh || state.items.isEmpty) {
       emit(state.copyWith(
         status: NotificationsLoadStatus.loading,
@@ -120,10 +144,13 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     try {
       final results = await Future.wait([
         _notificationsRepository.getNotifications(
+          recipientId: event.recipientId,
           page: 1,
           limit: AppConstants.defaultPageSize,
         ),
-        _notificationsRepository.getUnreadCount(),
+        _notificationsRepository.getUnreadCount(
+          recipientId: event.recipientId,
+        ),
       ]);
       final page = results[0] as PaginatedResponse<NotificationModel>;
       final unread = results[1] as int;
@@ -151,11 +178,14 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     NotificationsNextPageRequested event,
     Emitter<NotificationsState> emit,
   ) async {
-    if (state.isLoadingMore || !state.hasMore) return;
+    if (state.isLoadingMore || !state.hasMore || _lastRecipientId.isEmpty) {
+      return;
+    }
     final nextPage = (state.meta?.page ?? 1) + 1;
     emit(state.copyWith(isLoadingMore: true, clearError: true));
     try {
       final page = await _notificationsRepository.getNotifications(
+        recipientId: _lastRecipientId,
         page: nextPage,
         limit: AppConstants.defaultPageSize,
       );
@@ -175,8 +205,12 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     NotificationUnreadCountRequested event,
     Emitter<NotificationsState> emit,
   ) async {
+    if (event.recipientId.isEmpty) return;
+    _lastRecipientId = event.recipientId;
     try {
-      final count = await _notificationsRepository.getUnreadCount();
+      final count = await _notificationsRepository.getUnreadCount(
+        recipientId: event.recipientId,
+      );
       emit(state.copyWith(unreadCount: count));
     } catch (_) {}
   }
@@ -186,8 +220,10 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     try {
-      final updatedItem =
-          await _notificationsRepository.markAsRead(event.notificationId);
+      final updatedItem = await _notificationsRepository.markAsRead(
+        event.notificationId,
+        recipientId: event.recipientId ?? _lastRecipientId,
+      );
       var wasUnread = false;
       final updatedList = state.items.map((n) {
         if (n.id == event.notificationId) {
@@ -209,7 +245,9 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     Emitter<NotificationsState> emit,
   ) async {
     try {
-      await _notificationsRepository.markAllAsRead();
+      await _notificationsRepository.markAllAsRead(
+        recipientId: event.recipientId,
+      );
       final updatedList =
           state.items.map((n) => n.copyWith(isRead: true)).toList();
       emit(state.copyWith(items: updatedList, unreadCount: 0));

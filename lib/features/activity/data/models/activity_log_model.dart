@@ -85,3 +85,31 @@ class ActivityLogModel extends Equatable {
         updatedAt,
       ];
 }
+
+@JsonSerializable()
+@ActivityActionConverter()
+@ActivityEntityTypeConverter()
+class CreateActivityRequest {
+  const CreateActivityRequest({
+    required this.user,
+    required this.action,
+    required this.description,
+    this.project,
+    this.task,
+    this.entityType,
+    this.metadata,
+  });
+
+  final String user;
+  final ActivityAction action;
+  final String description;
+  final String? project;
+  final String? task;
+  final ActivityEntityType? entityType;
+  final Map<String, dynamic>? metadata;
+
+  factory CreateActivityRequest.fromJson(Map<String, dynamic> json) =>
+      _$CreateActivityRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$CreateActivityRequestToJson(this);
+}

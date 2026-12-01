@@ -2,8 +2,13 @@ import 'package:taskflow_mobile/core/constants/api_endpoints.dart';
 import 'package:taskflow_mobile/core/constants/app_constants.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/models/json_helpers.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
 import 'package:taskflow_mobile/core/network/dio_client.dart';
+import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
+import 'package:taskflow_mobile/features/profile/data/repositories/profile_repository.dart';
+import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
+import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 
 abstract class TasksRepository {
@@ -30,10 +35,58 @@ abstract class TasksRepository {
 }
 
 class TasksRepositoryImpl implements TasksRepository {
-  TasksRepositoryImpl({required DioClient dioClient})
-      : _dioClient = dioClient;
+  TasksRepositoryImpl({
+    required DioClient dioClient,
+    required ProjectsRepository projectsRepository,
+    required ProfileRepository profileRepository,
+  })  : _dioClient = dioClient,
+        _projectsRepository = projectsRepository,
+        _profileRepository = profileRepository;
 
   final DioClient _dioClient;
+  final ProjectsRepository _projectsRepository;
+  final ProfileRepository _profileRepository;
+
+  Future<(Map<String, ProjectSummaryModel>, Map<String, UserSummaryModel>)>
+      _loadRefMaps() async {
+    var projectMap = <String, ProjectSummaryModel>{};
+    var userMap = <String, UserSummaryModel>{};
+    try {
+      final projects = await _projectsRepository.getProjects(limit: 100);
+      projectMap = {for (final p in projects.items) p.id: p.toSummary()};
+    } catch (_) {}
+    try {
+      final users = await _profileRepository.getAllUsers();
+      userMap = {for (final u in users) u.id: u.toSummary()};
+    } catch (_) {}
+    return (projectMap, userMap);
+  }
+
+  TaskModel _enrichTask(
+    TaskModel task,
+    Map<String, ProjectSummaryModel> projectMap,
+    Map<String, UserSummaryModel> userMap,
+  ) {
+    final resolvedProject = projectMap[task.project.id] ?? task.project;
+    final resolvedCreator = userMap[task.createdBy.id] ?? task.createdBy;
+    final resolvedAssignee = task.assignedTo != null
+        ? (userMap[task.assignedTo!.id] ?? task.assignedTo)
+        : null;
+    return task.copyWith(
+      project: resolvedProject,
+      createdBy: resolvedCreator,
+      assignedTo: resolvedAssignee,
+    );
+  }
+
+  int _priorityRank(TaskPriority p) {
+    return switch (p) {
+      TaskPriority.high => 3,
+      TaskPriority.medium => 2,
+      TaskPriority.low => 1,
+      TaskPriority.unknown => 0,
+    };
+  }
 
   @override
   Future<PaginatedResponse<TaskModel>> getTasks({
@@ -50,28 +103,89 @@ class TasksRepositoryImpl implements TasksRepository {
     List<String>? tags,
   }) async {
     try {
-      final response = await _dioClient.get(
-        ApiEndpoints.tasks,
-        queryParameters: {
-          'page': page,
-          'limit': limit,
-          if (projectId != null && projectId.isNotEmpty) 'project': projectId,
-          if (status != null && status != TaskStatus.unknown)
-            'status': status.apiValue,
-          if (priority != null && priority != TaskPriority.unknown)
-            'priority': priority.name,
-          if (assignedTo != null && assignedTo.isNotEmpty)
-            'assignedTo': assignedTo,
-          if (dueBefore != null) 'dueBefore': dueBefore.toUtc().toIso8601String(),
-          if (dueAfter != null) 'dueAfter': dueAfter.toUtc().toIso8601String(),
-          if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
-          if (sort != null && sort.isNotEmpty) 'sort': sort,
-          if (tags != null && tags.isNotEmpty) 'tags': tags.join(','),
-        },
-      );
-      return ApiResponseParser.extractPaginated(
+      final response = await _dioClient.get(ApiEndpoints.tasks);
+      final parsed = ApiResponseParser.extractPaginated(
         response.data,
         TaskModel.fromJson,
+      );
+      final (projectMap, userMap) = await _loadRefMaps();
+      var items = parsed.items
+          .where((t) => !t.isArchived)
+          .map((t) => _enrichTask(t, projectMap, userMap))
+          .toList();
+
+      if (projectId != null && projectId.isNotEmpty) {
+        items = items.where((t) => t.project.id == projectId).toList();
+      }
+      if (status != null && status != TaskStatus.unknown) {
+        items = items.where((t) => t.status == status).toList();
+      }
+      if (priority != null && priority != TaskPriority.unknown) {
+        items = items.where((t) => t.priority == priority).toList();
+      }
+      if (assignedTo != null && assignedTo.isNotEmpty) {
+        items = items.where((t) => t.assignedTo?.id == assignedTo).toList();
+      }
+      if (dueAfter != null) {
+        items = items
+            .where((t) => t.dueDate != null && !t.dueDate!.isBefore(dueAfter))
+            .toList();
+      }
+      if (dueBefore != null) {
+        items = items
+            .where((t) => t.dueDate != null && !t.dueDate!.isAfter(dueBefore))
+            .toList();
+      }
+      if (search != null && search.trim().isNotEmpty) {
+        final q = search.trim().toLowerCase();
+        items = items
+            .where(
+              (t) =>
+                  t.title.toLowerCase().contains(q) ||
+                  (t.description?.toLowerCase().contains(q) ?? false),
+            )
+            .toList();
+      }
+      if (tags != null && tags.isNotEmpty) {
+        final wanted = tags.map((e) => e.toLowerCase()).toSet();
+        items = items
+            .where(
+              (t) => t.tags.any((tag) => wanted.contains(tag.toLowerCase())),
+            )
+            .toList();
+      }
+
+      switch (sort) {
+        case 'oldest':
+          items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+          break;
+        case 'dueDate':
+          items.sort((a, b) {
+            if (a.dueDate == null && b.dueDate == null) return 0;
+            if (a.dueDate == null) return 1;
+            if (b.dueDate == null) return -1;
+            return a.dueDate!.compareTo(b.dueDate!);
+          });
+          break;
+        case 'priority':
+          items.sort(
+            (a, b) => _priorityRank(b.priority).compareTo(_priorityRank(a.priority)),
+          );
+          break;
+        case 'newest':
+        default:
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          break;
+      }
+
+      return PaginatedResponse(
+        items: items,
+        meta: PaginationMeta(
+          page: 1,
+          limit: items.isEmpty ? limit : items.length,
+          total: items.length,
+          totalPages: items.isEmpty ? 0 : 1,
+        ),
       );
     } catch (e) {
       throw Failure.fromException(e);
@@ -82,10 +196,12 @@ class TasksRepositoryImpl implements TasksRepository {
   Future<TaskModel> getTaskById(String id) async {
     try {
       final response = await _dioClient.get(ApiEndpoints.taskById(id));
-      return ApiResponseParser.extractData(
+      final task = ApiResponseParser.extractData(
         response.data,
-        (data) => TaskModel.fromJson(Map<String, dynamic>.from(data as Map)),
+        (data) => TaskModel.fromJson(safeMap(data)),
       );
+      final (projectMap, userMap) = await _loadRefMaps();
+      return _enrichTask(task, projectMap, userMap);
     } catch (e) {
       throw Failure.fromException(e);
     }
@@ -98,10 +214,12 @@ class TasksRepositoryImpl implements TasksRepository {
         ApiEndpoints.tasks,
         data: request.toJson(),
       );
-      return ApiResponseParser.extractData(
+      final task = ApiResponseParser.extractData(
         response.data,
-        (data) => TaskModel.fromJson(Map<String, dynamic>.from(data as Map)),
+        (data) => TaskModel.fromJson(safeMap(data)),
       );
+      final (projectMap, userMap) = await _loadRefMaps();
+      return _enrichTask(task, projectMap, userMap);
     } catch (e) {
       throw Failure.fromException(e);
     }
@@ -114,10 +232,12 @@ class TasksRepositoryImpl implements TasksRepository {
         ApiEndpoints.taskById(id),
         data: request.toJson(),
       );
-      return ApiResponseParser.extractData(
+      final task = ApiResponseParser.extractData(
         response.data,
-        (data) => TaskModel.fromJson(Map<String, dynamic>.from(data as Map)),
+        (data) => TaskModel.fromJson(safeMap(data)),
       );
+      final (projectMap, userMap) = await _loadRefMaps();
+      return _enrichTask(task, projectMap, userMap);
     } catch (e) {
       throw Failure.fromException(e);
     }
@@ -125,31 +245,24 @@ class TasksRepositoryImpl implements TasksRepository {
 
   @override
   Future<TaskModel> updateTaskStatus(String id, TaskStatus status) async {
-    try {
-      final response = await _dioClient.patch(
-        ApiEndpoints.taskStatus(id),
-        data: UpdateTaskStatusRequest(status: status).toJson(),
-      );
-      return ApiResponseParser.extractData(
-        response.data,
-        (data) => TaskModel.fromJson(Map<String, dynamic>.from(data as Map)),
-      );
-    } catch (e) {
-      throw Failure.fromException(e);
-    }
+    // API_GUIDE.md: PATCH /tasks/:id/status is "Under development", so use PUT /tasks/:id.
+    return updateTask(id, TaskUpdateRequest(status: status));
   }
 
   @override
   Future<TaskModel> assignTask(String id, String? assignedTo) async {
+    // API_GUIDE.md: PATCH /tasks/:id/assign is "Under development", so use PUT /tasks/:id.
     try {
-      final response = await _dioClient.patch(
-        ApiEndpoints.taskAssign(id),
+      final response = await _dioClient.put(
+        ApiEndpoints.taskById(id),
         data: AssignTaskRequest(assignedTo: assignedTo).toJson(),
       );
-      return ApiResponseParser.extractData(
+      final task = ApiResponseParser.extractData(
         response.data,
-        (data) => TaskModel.fromJson(Map<String, dynamic>.from(data as Map)),
+        (data) => TaskModel.fromJson(safeMap(data)),
       );
+      final (projectMap, userMap) = await _loadRefMaps();
+      return _enrichTask(task, projectMap, userMap);
     } catch (e) {
       throw Failure.fromException(e);
     }

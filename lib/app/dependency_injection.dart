@@ -2,6 +2,7 @@ import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taskflow_mobile/core/network/auth_interceptor.dart';
 import 'package:taskflow_mobile/core/network/dio_client.dart';
+import 'package:taskflow_mobile/core/network/health_repository.dart';
 import 'package:taskflow_mobile/core/storage/preferences_storage.dart';
 import 'package:taskflow_mobile/core/storage/token_storage.dart';
 import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
@@ -48,6 +49,9 @@ Future<void> initDependencies({SharedPreferences? sharedPreferences}) async {
   );
 
   // Repositories
+  sl.registerLazySingleton<HealthRepository>(
+    () => HealthRepositoryImpl(dioClient: sl<DioClient>()),
+  );
   sl.registerLazySingleton<AuthRepository>(
     () => AuthRepositoryImpl(
       dioClient: sl<DioClient>(),
@@ -58,13 +62,23 @@ Future<void> initDependencies({SharedPreferences? sharedPreferences}) async {
     () => ProfileRepositoryImpl(dioClient: sl<DioClient>()),
   );
   sl.registerLazySingleton<ProjectsRepository>(
-    () => ProjectsRepositoryImpl(dioClient: sl<DioClient>()),
+    () => ProjectsRepositoryImpl(
+      dioClient: sl<DioClient>(),
+      profileRepository: sl<ProfileRepository>(),
+    ),
   );
   sl.registerLazySingleton<TasksRepository>(
-    () => TasksRepositoryImpl(dioClient: sl<DioClient>()),
+    () => TasksRepositoryImpl(
+      dioClient: sl<DioClient>(),
+      projectsRepository: sl<ProjectsRepository>(),
+      profileRepository: sl<ProfileRepository>(),
+    ),
   );
   sl.registerLazySingleton<CommentsRepository>(
-    () => CommentsRepositoryImpl(dioClient: sl<DioClient>()),
+    () => CommentsRepositoryImpl(
+      dioClient: sl<DioClient>(),
+      profileRepository: sl<ProfileRepository>(),
+    ),
   );
   sl.registerLazySingleton<NotificationsRepository>(
     () => NotificationsRepositoryImpl(dioClient: sl<DioClient>()),
@@ -73,7 +87,12 @@ Future<void> initDependencies({SharedPreferences? sharedPreferences}) async {
     () => ActivityRepositoryImpl(dioClient: sl<DioClient>()),
   );
   sl.registerLazySingleton<DashboardRepository>(
-    () => DashboardRepositoryImpl(dioClient: sl<DioClient>()),
+    () => DashboardRepositoryImpl(
+      dioClient: sl<DioClient>(),
+      projectsRepository: sl<ProjectsRepository>(),
+      tasksRepository: sl<TasksRepository>(),
+      activityRepository: sl<ActivityRepository>(),
+    ),
   );
 
   // Shared global BLoCs
@@ -83,14 +102,17 @@ Future<void> initDependencies({SharedPreferences? sharedPreferences}) async {
   sl.registerLazySingleton<SettingsBloc>(
     () => SettingsBloc(
       preferencesStorage: sl<PreferencesStorage>(),
-      profileRepository: sl<ProfileRepository>(),
+      healthRepository: sl<HealthRepository>(),
     ),
   );
   sl.registerLazySingleton<DashboardBloc>(
     () => DashboardBloc(dashboardRepository: sl<DashboardRepository>()),
   );
   sl.registerLazySingleton<ProjectsBloc>(
-    () => ProjectsBloc(projectsRepository: sl<ProjectsRepository>()),
+    () => ProjectsBloc(
+      projectsRepository: sl<ProjectsRepository>(),
+      activityRepository: sl<ActivityRepository>(),
+    ),
   );
   sl.registerLazySingleton<TasksBloc>(
     () => TasksBloc(tasksRepository: sl<TasksRepository>()),
@@ -114,31 +136,39 @@ Future<void> initDependencies({SharedPreferences? sharedPreferences}) async {
     () => ProjectDetailsBloc(
       projectsRepository: sl<ProjectsRepository>(),
       tasksRepository: sl<TasksRepository>(),
+      activityRepository: sl<ActivityRepository>(),
     ),
   );
   sl.registerFactory<ProjectMembersBloc>(
     () => ProjectMembersBloc(
       projectsRepository: sl<ProjectsRepository>(),
       profileRepository: sl<ProfileRepository>(),
+      activityRepository: sl<ActivityRepository>(),
     ),
   );
   sl.registerFactory<TaskFormBloc>(
     () => TaskFormBloc(
       tasksRepository: sl<TasksRepository>(),
       projectsRepository: sl<ProjectsRepository>(),
+      profileRepository: sl<ProfileRepository>(),
+      activityRepository: sl<ActivityRepository>(),
     ),
   );
   sl.registerFactory<TaskDetailsBloc>(
     () => TaskDetailsBloc(
       tasksRepository: sl<TasksRepository>(),
       projectsRepository: sl<ProjectsRepository>(),
+      activityRepository: sl<ActivityRepository>(),
     ),
   );
   sl.registerFactory<KanbanBloc>(
     () => KanbanBloc(tasksRepository: sl<TasksRepository>()),
   );
   sl.registerFactory<CommentsBloc>(
-    () => CommentsBloc(commentsRepository: sl<CommentsRepository>()),
+    () => CommentsBloc(
+      commentsRepository: sl<CommentsRepository>(),
+      activityRepository: sl<ActivityRepository>(),
+    ),
   );
   sl.registerFactory<ActivityBloc>(
     () => ActivityBloc(activityRepository: sl<ActivityRepository>()),

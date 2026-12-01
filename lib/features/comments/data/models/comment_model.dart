@@ -31,6 +31,19 @@ class CommentModel extends Equatable {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  CommentModel copyWith({UserSummaryModel? user}) {
+    return CommentModel(
+      id: id,
+      taskId: taskId,
+      taskRef: taskRef,
+      user: user ?? this.user,
+      message: message,
+      isEdited: isEdited,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   factory CommentModel.fromJson(Map<String, dynamic> json) {
     final rawTask = json['task'];
     return CommentModel(
@@ -62,9 +75,17 @@ class CommentModel extends Equatable {
 
 @JsonSerializable()
 class CreateCommentRequest {
-  const CreateCommentRequest({required this.message});
+  const CreateCommentRequest({
+    required this.task,
+    required this.user,
+    required this.message,
+    this.isEdited = false,
+  });
 
+  final String task;
+  final String user;
   final String message;
+  final bool isEdited;
 
   factory CreateCommentRequest.fromJson(Map<String, dynamic> json) =>
       _$CreateCommentRequestFromJson(json);

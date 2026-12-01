@@ -90,7 +90,6 @@ class UserSummaryModel extends Equatable {
     );
   }
 
-  /// Handles `string | UserSummary | null` from Mongoose responses.
   factory UserSummaryModel.fromDynamic(dynamic value) {
     if (value is String) {
       return UserSummaryModel(
@@ -139,16 +138,21 @@ class AuthResponseModel extends Equatable {
 }
 
 @JsonSerializable()
+@UserRoleConverter()
 class RegisterRequestModel {
   const RegisterRequestModel({
     required this.name,
     required this.email,
     required this.password,
+    this.profileImage,
+    this.role,
   });
 
   final String name;
   final String email;
   final String password;
+  final String? profileImage;
+  final UserRole? role;
 
   factory RegisterRequestModel.fromJson(Map<String, dynamic> json) =>
       _$RegisterRequestModelFromJson(json);

@@ -40,8 +40,9 @@ Map<String, dynamic> _$TaskModelToJson(TaskModel instance) => <String, dynamic>{
 TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
     TaskCreateRequest(
       title: json['title'] as String,
-      description: json['description'] as String?,
+      description: json['description'] as String,
       projectId: json['project'] as String,
+      createdBy: json['createdBy'] as String,
       assignedTo: json['assignedTo'] as String?,
       priority: json['priority'] == null
           ? TaskPriority.medium
@@ -62,6 +63,7 @@ Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
       'title': instance.title,
       'description': instance.description,
       'project': instance.projectId,
+      'createdBy': instance.createdBy,
       'assignedTo': instance.assignedTo,
       'priority': const TaskPriorityConverter().toJson(instance.priority),
       'status': const TaskStatusConverter().toJson(instance.status),
@@ -71,21 +73,15 @@ Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
 
 TaskUpdateRequest _$TaskUpdateRequestFromJson(Map<String, dynamic> json) =>
     TaskUpdateRequest(
-      title: json['title'] as String,
+      title: json['title'] as String?,
       description: json['description'] as String?,
       assignedTo: json['assignedTo'] as String?,
-      priority: json['priority'] == null
-          ? TaskPriority.medium
-          : const TaskPriorityConverter().fromJson(json['priority']),
-      status: json['status'] == null
-          ? TaskStatus.todo
-          : const TaskStatusConverter().fromJson(json['status']),
+      priority: const TaskPriorityConverter().fromJson(json['priority']),
+      status: const TaskStatusConverter().fromJson(json['status']),
       dueDate: json['dueDate'] == null
           ? null
           : DateTime.parse(json['dueDate'] as String),
-      tags:
-          (json['tags'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-          const [],
+      tags: (json['tags'] as List<dynamic>?)?.map((e) => e as String).toList(),
     );
 
 Map<String, dynamic> _$TaskUpdateRequestToJson(TaskUpdateRequest instance) =>
@@ -93,11 +89,22 @@ Map<String, dynamic> _$TaskUpdateRequestToJson(TaskUpdateRequest instance) =>
       'title': instance.title,
       'description': instance.description,
       'assignedTo': instance.assignedTo,
-      'priority': const TaskPriorityConverter().toJson(instance.priority),
-      'status': const TaskStatusConverter().toJson(instance.status),
+      'priority': _$JsonConverterToJson<dynamic, TaskPriority>(
+        instance.priority,
+        const TaskPriorityConverter().toJson,
+      ),
+      'status': _$JsonConverterToJson<dynamic, TaskStatus>(
+        instance.status,
+        const TaskStatusConverter().toJson,
+      ),
       'dueDate': instance.dueDate?.toIso8601String(),
       'tags': instance.tags,
     };
+
+Json? _$JsonConverterToJson<Json, Value>(
+  Value? value,
+  Json? Function(Value value) toJson,
+) => value == null ? null : toJson(value);
 
 UpdateTaskStatusRequest _$UpdateTaskStatusRequestFromJson(
   Map<String, dynamic> json,

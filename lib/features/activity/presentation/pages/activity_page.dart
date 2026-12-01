@@ -51,49 +51,110 @@ class _ActivityPageState extends State<ActivityPage> {
       body: Column(
         children: [
           BlocBuilder<ActivityBloc, ActivityState>(
-            buildWhen: (prev, curr) => prev.actionFilter != curr.actionFilter,
+            buildWhen: (prev, curr) =>
+                prev.actionFilter != curr.actionFilter ||
+                prev.entityTypeFilter != curr.entityTypeFilter,
             builder: (context, state) {
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      label: const Text('All'),
-                      selected: state.actionFilter == null,
-                      onSelected: (_) => context.read<ActivityBloc>().add(
-                            ActivityRequested(
-                              projectId: widget.projectId,
-                              taskId: widget.taskId,
-                            ),
-                          ),
-                    ),
-                    const SizedBox(width: 8),
-                    ...[
-                      ActivityAction.created,
-                      ActivityAction.updated,
-                      ActivityAction.statusChanged,
-                      ActivityAction.completed,
-                      ActivityAction.assigned,
-                      ActivityAction.commented,
-                    ].map(
-                      (action) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilterChip(
-                          label: Text(action.label),
-                          selected: state.actionFilter == action,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Row(
+                      children: [
+                        FilterChip(
+                          label: const Text('All Actions'),
+                          selected: state.actionFilter == null,
+                          showCheckmark: false,
                           onSelected: (_) => context.read<ActivityBloc>().add(
                                 ActivityRequested(
                                   projectId: widget.projectId,
                                   taskId: widget.taskId,
-                                  action: action,
+                                  entityType: state.entityTypeFilter,
                                 ),
                               ),
                         ),
+                        const SizedBox(width: 8),
+                        ...[
+                          ActivityAction.created,
+                          ActivityAction.updated,
+                          ActivityAction.statusChanged,
+                          ActivityAction.completed,
+                          ActivityAction.assigned,
+                          ActivityAction.commented,
+                        ].map(
+                          (action) => Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: FilterChip(
+                              label: Text(action.label),
+                              selected: state.actionFilter == action,
+                              showCheckmark: false,
+                              onSelected: (_) =>
+                                  context.read<ActivityBloc>().add(
+                                        ActivityRequested(
+                                          projectId: widget.projectId,
+                                          taskId: widget.taskId,
+                                          action: action,
+                                          entityType: state.entityTypeFilter,
+                                        ),
+                                      ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.projectId == null && widget.taskId == null)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          FilterChip(
+                            label: const Text('All Entities'),
+                            selected: state.entityTypeFilter == null,
+                            showCheckmark: false,
+                            onSelected: (_) => context.read<ActivityBloc>().add(
+                                  ActivityRequested(
+                                    action: state.actionFilter,
+                                  ),
+                                ),
+                          ),
+                          const SizedBox(width: 8),
+                          ...[
+                            ActivityEntityType.project,
+                            ActivityEntityType.task,
+                            ActivityEntityType.comment,
+                            ActivityEntityType.member,
+                          ].map(
+                            (entity) => Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FilterChip(
+                                label: Text(
+                                  entity.name[0].toUpperCase() +
+                                      entity.name.substring(1),
+                                ),
+                                selected: state.entityTypeFilter == entity,
+                                showCheckmark: false,
+                                onSelected: (_) =>
+                                    context.read<ActivityBloc>().add(
+                                          ActivityRequested(
+                                            action: state.actionFilter,
+                                            entityType: entity,
+                                          ),
+                                        ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                ],
               );
             },
           ),
@@ -140,6 +201,7 @@ class _ActivityPageState extends State<ActivityPage> {
                             projectId: widget.projectId,
                             taskId: widget.taskId,
                             action: state.actionFilter,
+                            entityType: state.entityTypeFilter,
                             refresh: true,
                           ),
                         );
@@ -176,6 +238,13 @@ class _ActivityPageState extends State<ActivityPage> {
                                   const Divider(height: 1),
                               itemBuilder: (context, logIdx) {
                                 final log = logs[logIdx];
+                                final subtitleParts = <String>[
+                                  log.user.name,
+                                  if (log.projectSummary != null)
+                                    log.projectSummary!.name,
+                                  if (log.taskRef != null) log.taskRef!.title,
+                                  DateFormatter.formatTime(log.createdAt),
+                                ];
                                 return ListTile(
                                   leading: UserAvatar(
                                     name: log.user.name,
@@ -183,9 +252,7 @@ class _ActivityPageState extends State<ActivityPage> {
                                     radius: 18,
                                   ),
                                   title: Text(log.description),
-                                  subtitle: Text(
-                                    '${log.user.name} • ${DateFormatter.formatTime(log.createdAt)}',
-                                  ),
+                                  subtitle: Text(subtitleParts.join(' • ')),
                                   trailing:
                                       (log.taskId != null || log.projectId != null)
                                           ? const Icon(Icons.chevron_right)

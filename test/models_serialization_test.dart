@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/models/health_status_model.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
 import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
@@ -214,6 +215,59 @@ void main() {
       });
       expect(summary.hasChartData, isTrue);
       expect(summary.statusDistribution.length, 1);
+    });
+
+    test('parses API_GUIDE pagination envelope, HealthStatusModel, and request DTOs', () {
+      final paginated = ApiResponseParser.extractPaginated(
+        {
+          'message': 'Activity history fetched',
+          'data': [
+            {
+              '_id': 'a1',
+              'user': 'u1',
+              'action': 'created',
+              'entityType': 'project',
+              'description': 'Created project',
+            },
+          ],
+          'pagination': {'total': 30, 'page': 1, 'limit': 20, 'totalPages': 2},
+        },
+        ActivityLogModel.fromJson,
+      );
+      expect(paginated.items.length, 1);
+      expect(paginated.meta.total, 30);
+      expect(paginated.meta.hasNextPage, isTrue);
+
+      final health = HealthStatusModel.fromJson({
+        'message': 'Taskflow server is running',
+        'status': true,
+      });
+      expect(health.status, isTrue);
+      expect(health.message, 'Taskflow server is running');
+
+      const projectReq = ProjectCreateRequest(
+        name: 'App',
+        description: 'Mobile app',
+        owner: 'u1',
+      );
+      expect(projectReq.toJson()['owner'], 'u1');
+
+      const taskReq = TaskCreateRequest(
+        title: 'Build UI',
+        description: 'Screens',
+        projectId: 'p1',
+        createdBy: 'u1',
+      );
+      expect(taskReq.toJson()['project'], 'p1');
+      expect(taskReq.toJson()['createdBy'], 'u1');
+
+      const commentReq = CreateCommentRequest(
+        task: 't1',
+        user: 'u1',
+        message: 'Looks good',
+      );
+      expect(commentReq.toJson()['task'], 't1');
+      expect(commentReq.toJson()['user'], 'u1');
     });
   });
 }

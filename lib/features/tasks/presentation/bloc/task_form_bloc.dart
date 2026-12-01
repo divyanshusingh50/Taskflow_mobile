@@ -2,6 +2,10 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
+import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
+import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
+import 'package:taskflow_mobile/features/profile/data/repositories/profile_repository.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
@@ -39,6 +43,7 @@ class TaskFormSubmitted extends TaskFormEvent {
     required this.title,
     this.description,
     required this.projectId,
+    required this.createdBy,
     this.assignedTo,
     required this.priority,
     required this.status,
@@ -50,6 +55,7 @@ class TaskFormSubmitted extends TaskFormEvent {
   final String title;
   final String? description;
   final String projectId;
+  final String createdBy;
   final String? assignedTo;
   final TaskPriority priority;
   final TaskStatus status;
@@ -62,6 +68,7 @@ class TaskFormSubmitted extends TaskFormEvent {
         title,
         description,
         projectId,
+        createdBy,
         assignedTo,
         priority,
         status,
@@ -76,7 +83,7 @@ class TaskFormState extends Equatable {
   const TaskFormState({
     this.status = TaskFormStatus.initial,
     this.projects = const [],
-    this.members = const [],
+    this.assignableUsers = const [],
     this.selectedProjectId,
     this.existingTask,
     this.savedTask,
@@ -85,7 +92,7 @@ class TaskFormState extends Equatable {
 
   final TaskFormStatus status;
   final List<ProjectModel> projects;
-  final List<ProjectMemberModel> members;
+  final List<UserSummaryModel> assignableUsers;
   final String? selectedProjectId;
   final TaskModel? existingTask;
   final TaskModel? savedTask;
@@ -94,7 +101,7 @@ class TaskFormState extends Equatable {
   TaskFormState copyWith({
     TaskFormStatus? status,
     List<ProjectModel>? projects,
-    List<ProjectMemberModel>? members,
+    List<UserSummaryModel>? assignableUsers,
     String? selectedProjectId,
     TaskModel? existingTask,
     TaskModel? savedTask,
@@ -104,7 +111,7 @@ class TaskFormState extends Equatable {
     return TaskFormState(
       status: status ?? this.status,
       projects: projects ?? this.projects,
-      members: members ?? this.members,
+      assignableUsers: assignableUsers ?? this.assignableUsers,
       selectedProjectId: selectedProjectId ?? this.selectedProjectId,
       existingTask: existingTask ?? this.existingTask,
       savedTask: savedTask ?? this.savedTask,
@@ -116,7 +123,7 @@ class TaskFormState extends Equatable {
   List<Object?> get props => [
         status,
         projects,
-        members,
+        assignableUsers,
         selectedProjectId,
         existingTask,
         savedTask,
@@ -128,8 +135,12 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
   TaskFormBloc({
     required TasksRepository tasksRepository,
     required ProjectsRepository projectsRepository,
+    required ProfileRepository profileRepository,
+    ActivityRepository? activityRepository,
   })  : _tasksRepository = tasksRepository,
         _projectsRepository = projectsRepository,
+        _profileRepository = profileRepository,
+        _activityRepository = activityRepository,
         super(const TaskFormState()) {
     on<TaskFormInitialized>(_onInitialized);
     on<TaskFormProjectSelected>(_onProjectSelected);
@@ -138,6 +149,28 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
 
   final TasksRepository _tasksRepository;
   final ProjectsRepository _projectsRepository;
+  final ProfileRepository _profileRepository;
+  final ActivityRepository? _activityRepository;
+
+  Future<List<UserSummaryModel>> _resolveAssignableUsers(
+    String projectId,
+  ) async {
+    final detail = await _projectsRepository.getProjectById(projectId);
+    final byId = <String, UserSummaryModel>{
+      if (detail.owner.id.isNotEmpty) detail.owner.id: detail.owner,
+      for (final m in detail.members)
+        if (m.user.id.isNotEmpty) m.user.id: m.user,
+    };
+    if (byId.isEmpty) {
+      try {
+        final users = await _profileRepository.getAllUsers();
+        for (final u in users) {
+          byId[u.id] = u.toSummary();
+        }
+      } catch (_) {}
+    }
+    return byId.values.toList();
+  }
 
   Future<void> _onInitialized(
     TaskFormInitialized event,
@@ -158,17 +191,15 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
         targetProjectId = projectsPage.items.first.id;
       }
 
-      List<ProjectMemberModel> members = const [];
-      if (targetProjectId != null) {
-        final detail =
-            await _projectsRepository.getProjectById(targetProjectId);
-        members = detail.members;
+      List<UserSummaryModel> users = const [];
+      if (targetProjectId != null && targetProjectId.isNotEmpty) {
+        users = await _resolveAssignableUsers(targetProjectId);
       }
 
       emit(state.copyWith(
         status: TaskFormStatus.ready,
         projects: projectsPage.items,
-        members: members,
+        assignableUsers: users,
         selectedProjectId: targetProjectId,
         existingTask: existingTask,
       ));
@@ -186,8 +217,8 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
   ) async {
     emit(state.copyWith(selectedProjectId: event.projectId, clearError: true));
     try {
-      final detail = await _projectsRepository.getProjectById(event.projectId);
-      emit(state.copyWith(members: detail.members));
+      final users = await _resolveAssignableUsers(event.projectId);
+      emit(state.copyWith(assignableUsers: users));
     } on Failure catch (f) {
       emit(state.copyWith(errorMessage: f.message));
     }
@@ -199,12 +230,17 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
   ) async {
     emit(state.copyWith(status: TaskFormStatus.submitting, clearError: true));
     try {
+      final trimmedTitle = event.title.trim();
+      final trimmedDesc = event.description?.trim() ?? '';
+      final effectiveDesc = trimmedDesc.isEmpty ? trimmedTitle : trimmedDesc;
+
       final saved = event.taskId == null
           ? await _tasksRepository.createTask(
               TaskCreateRequest(
-                title: event.title.trim(),
-                description: event.description?.trim(),
+                title: trimmedTitle,
+                description: effectiveDesc,
                 projectId: event.projectId,
+                createdBy: event.createdBy,
                 assignedTo: event.assignedTo,
                 priority: event.priority,
                 status: event.status,
@@ -215,8 +251,8 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
           : await _tasksRepository.updateTask(
               event.taskId!,
               TaskUpdateRequest(
-                title: event.title.trim(),
-                description: event.description?.trim(),
+                title: trimmedTitle,
+                description: effectiveDesc,
                 assignedTo: event.assignedTo,
                 priority: event.priority,
                 status: event.status,
@@ -224,6 +260,26 @@ class TaskFormBloc extends Bloc<TaskFormEvent, TaskFormState> {
                 tags: event.tags,
               ),
             );
+
+      if (_activityRepository != null && event.createdBy.isNotEmpty) {
+        try {
+          await _activityRepository.logActivity(
+            CreateActivityRequest(
+              user: event.createdBy,
+              project: saved.project.id,
+              task: saved.id,
+              action: event.taskId == null
+                  ? ActivityAction.created
+                  : ActivityAction.updated,
+              entityType: ActivityEntityType.task,
+              description: event.taskId == null
+                  ? 'Created task "${saved.title}"'
+                  : 'Updated task "${saved.title}"',
+            ),
+          );
+        } catch (_) {}
+      }
+
       emit(state.copyWith(status: TaskFormStatus.saved, savedTask: saved));
     } on Failure catch (f) {
       emit(state.copyWith(

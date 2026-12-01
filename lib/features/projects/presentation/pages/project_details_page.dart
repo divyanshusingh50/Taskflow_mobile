@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:taskflow_mobile/app/route_paths.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
+import 'package:taskflow_mobile/core/utils/date_formatter.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
+import 'package:taskflow_mobile/core/widgets/user_avatar.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/projects/presentation/bloc/project_details_bloc.dart';
@@ -57,18 +59,51 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
     }
   }
 
+  Future<void> _confirmDelete(ProjectModel project) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete project'),
+        content: Text('Permanently delete "${project.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      context
+          .read<ProjectDetailsBloc>()
+          .add(ProjectDeleteRequested(widget.projectId));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUserId = context.watch<AuthBloc>().currentUser?.id ?? '';
 
     return BlocConsumer<ProjectDetailsBloc, ProjectDetailsState>(
       listener: (context, state) {
-        if (state.status == ProjectDetailsStatus.archived) {
+        if (state.status == ProjectDetailsStatus.archived ||
+            state.status == ProjectDetailsStatus.deleted) {
           context
               .read<ProjectsBloc>()
               .add(const ProjectsRequested(refresh: true));
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Project archived')),
+            SnackBar(
+              content: Text(
+                state.status == ProjectDetailsStatus.deleted
+                    ? 'Project deleted'
+                    : 'Project archived',
+              ),
+            ),
           );
           context.pop();
         } else if (state.errorMessage != null && state.project != null) {
@@ -110,6 +145,8 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                       }
                     } else if (value == 'archive') {
                       _confirmArchive(project);
+                    } else if (value == 'delete') {
+                      _confirmDelete(project);
                     }
                   },
                   itemBuilder: (context) => [
@@ -122,6 +159,13 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                         value: 'archive',
                         child: Text('Archive project'),
                       ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text(
+                        'Delete project',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
                   ],
                 ),
             ],
@@ -184,7 +228,6 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                 children: [
-                  // Indigo Header Card
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
@@ -251,8 +294,6 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-
-                  // 3 Stat Tiles
                   Row(
                     children: [
                       Expanded(
@@ -281,8 +322,6 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                     ],
                   ),
                   const SizedBox(height: 14),
-
-                  // Segmented Pill Tabs: Tasks / Members / Activity
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
@@ -310,7 +349,6 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                     ),
                   ),
                   const SizedBox(height: 14),
-
                   if (_selectedTab == 0)
                     state.tasks.isEmpty
                         ? EmptyStateView(
@@ -381,16 +419,48 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                       ],
                     )
                   else
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.history),
-                        title: const Text('Project Activity Timeline'),
-                        subtitle: const Text('View chronological project history'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push(
-                          '${RoutePaths.activity}?projectId=${project.id}',
+                    Column(
+                      children: [
+                        SectionHeader(
+                          title: 'Project Activity',
+                          actionLabel: 'View all',
+                          onAction: () => context.push(
+                            '${RoutePaths.activity}?projectId=${project.id}',
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 8),
+                        if (state.activities.isEmpty)
+                          const EmptyStateView(
+                            title: 'No project activity yet',
+                            message:
+                                'Updates to this project and its tasks will appear here.',
+                            icon: Icons.history,
+                          )
+                        else
+                          Card(
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: state.activities.length,
+                              separatorBuilder: (_, _) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (context, index) {
+                                final log = state.activities[index];
+                                return ListTile(
+                                  leading: UserAvatar(
+                                    name: log.user.name,
+                                    imageUrl: log.user.profileImage,
+                                    radius: 16,
+                                  ),
+                                  title: Text(log.description),
+                                  subtitle: Text(
+                                    '${log.user.name} • ${DateFormatter.formatTimeAgo(log.createdAt)}',
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                      ],
                     ),
                 ],
               ),

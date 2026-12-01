@@ -17,15 +17,17 @@ class ProfileRequested extends ProfileEvent {
 
 class ProfileUpdateSubmitted extends ProfileEvent {
   const ProfileUpdateSubmitted({
+    required this.uid,
     required this.name,
     this.profileImage,
   });
 
+  final String uid;
   final String name;
   final String? profileImage;
 
   @override
-  List<Object?> get props => [name, profileImage];
+  List<Object?> get props => [uid, name, profileImage];
 }
 
 enum ProfileStatus { initial, loading, loaded, submitting, saved, failure }
@@ -93,6 +95,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     emit(state.copyWith(status: ProfileStatus.submitting, clearError: true));
     try {
       final updated = await _profileRepository.updateProfile(
+        uid: event.uid,
         name: event.name,
         profileImage: event.profileImage,
       );

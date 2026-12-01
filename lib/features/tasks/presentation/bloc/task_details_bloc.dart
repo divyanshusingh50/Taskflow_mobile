@@ -2,7 +2,10 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
-import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
+import 'package:taskflow_mobile/core/network/api_response.dart';
+import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
+import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
+import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 import 'package:taskflow_mobile/features/tasks/data/repositories/tasks_repository.dart';
@@ -24,23 +27,33 @@ class TaskDetailsRequested extends TaskDetailsEvent {
 }
 
 class TaskStatusUpdated extends TaskDetailsEvent {
-  const TaskStatusUpdated({required this.taskId, required this.status});
+  const TaskStatusUpdated({
+    required this.taskId,
+    required this.status,
+    this.actorUserId,
+  });
 
   final String taskId;
   final TaskStatus status;
+  final String? actorUserId;
 
   @override
-  List<Object?> get props => [taskId, status];
+  List<Object?> get props => [taskId, status, actorUserId];
 }
 
 class TaskAssigneeUpdated extends TaskDetailsEvent {
-  const TaskAssigneeUpdated({required this.taskId, this.assignedTo});
+  const TaskAssigneeUpdated({
+    required this.taskId,
+    this.assignedTo,
+    this.actorUserId,
+  });
 
   final String taskId;
   final String? assignedTo;
+  final String? actorUserId;
 
   @override
-  List<Object?> get props => [taskId, assignedTo];
+  List<Object?> get props => [taskId, assignedTo, actorUserId];
 }
 
 class TaskArchiveRequested extends TaskDetailsEvent {
@@ -65,40 +78,47 @@ class TaskDetailsState extends Equatable {
   const TaskDetailsState({
     this.status = TaskDetailsStatus.initial,
     this.task,
-    this.projectMembers = const [],
+    this.assignableUsers = const [],
+    this.activities = const [],
     this.errorMessage,
   });
 
   final TaskDetailsStatus status;
   final TaskModel? task;
-  final List<ProjectMemberModel> projectMembers;
+  final List<UserSummaryModel> assignableUsers;
+  final List<ActivityLogModel> activities;
   final String? errorMessage;
 
   TaskDetailsState copyWith({
     TaskDetailsStatus? status,
     TaskModel? task,
-    List<ProjectMemberModel>? projectMembers,
+    List<UserSummaryModel>? assignableUsers,
+    List<ActivityLogModel>? activities,
     String? errorMessage,
     bool clearError = false,
   }) {
     return TaskDetailsState(
       status: status ?? this.status,
       task: task ?? this.task,
-      projectMembers: projectMembers ?? this.projectMembers,
+      assignableUsers: assignableUsers ?? this.assignableUsers,
+      activities: activities ?? this.activities,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
 
   @override
-  List<Object?> get props => [status, task, projectMembers, errorMessage];
+  List<Object?> get props =>
+      [status, task, assignableUsers, activities, errorMessage];
 }
 
 class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
   TaskDetailsBloc({
     required TasksRepository tasksRepository,
     required ProjectsRepository projectsRepository,
+    required ActivityRepository activityRepository,
   })  : _tasksRepository = tasksRepository,
         _projectsRepository = projectsRepository,
+        _activityRepository = activityRepository,
         super(const TaskDetailsState()) {
     on<TaskDetailsRequested>(_onRequested);
     on<TaskStatusUpdated>(_onStatusUpdated);
@@ -108,6 +128,7 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
 
   final TasksRepository _tasksRepository;
   final ProjectsRepository _projectsRepository;
+  final ActivityRepository _activityRepository;
 
   Future<void> _onRequested(
     TaskDetailsRequested event,
@@ -116,16 +137,33 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
     emit(state.copyWith(status: TaskDetailsStatus.loading, clearError: true));
     try {
       final task = await _tasksRepository.getTaskById(event.taskId);
-      List<ProjectMemberModel> members = const [];
+      final byId = <String, UserSummaryModel>{};
+      if (task.project.id.isNotEmpty) {
+        try {
+          final project =
+              await _projectsRepository.getProjectById(task.project.id);
+          if (project.owner.id.isNotEmpty) {
+            byId[project.owner.id] = project.owner;
+          }
+          for (final m in project.members) {
+            if (m.user.id.isNotEmpty) byId[m.user.id] = m.user;
+          }
+        } catch (_) {}
+      }
+      List<ActivityLogModel> activities = const [];
       try {
-        final project =
-            await _projectsRepository.getProjectById(task.project.id);
-        members = project.members;
+        final actPage = await _activityRepository.getActivity(
+          taskId: event.taskId,
+          limit: 20,
+        );
+        activities = actPage.items;
       } catch (_) {}
+
       emit(state.copyWith(
         status: TaskDetailsStatus.loaded,
         task: task,
-        projectMembers: members,
+        assignableUsers: byId.values.toList(),
+        activities: activities,
       ));
     } on Failure catch (f) {
       emit(state.copyWith(
@@ -139,11 +177,45 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
     TaskStatusUpdated event,
     Emitter<TaskDetailsState> emit,
   ) async {
+    final prevStatus = state.task?.status;
     emit(state.copyWith(status: TaskDetailsStatus.updating, clearError: true));
     try {
       final updated =
           await _tasksRepository.updateTaskStatus(event.taskId, event.status);
-      emit(state.copyWith(status: TaskDetailsStatus.loaded, task: updated));
+      if (event.actorUserId != null && event.actorUserId!.isNotEmpty) {
+        try {
+          await _activityRepository.logActivity(
+            CreateActivityRequest(
+              user: event.actorUserId!,
+              project: updated.project.id,
+              task: updated.id,
+              action: event.status == TaskStatus.completed
+                  ? ActivityAction.completed
+                  : ActivityAction.statusChanged,
+              entityType: ActivityEntityType.task,
+              description:
+                  'Changed "${updated.title}" status to ${event.status.label}',
+              metadata: {
+                if (prevStatus != null) 'previousStatus': prevStatus.apiValue,
+                'newStatus': event.status.apiValue,
+              },
+            ),
+          );
+        } catch (_) {}
+      }
+      final actPage = await _activityRepository
+          .getActivity(taskId: event.taskId, limit: 20)
+          .catchError(
+            (_) => PaginatedResponse<ActivityLogModel>(
+              items: state.activities,
+              meta: PaginationMeta.empty(),
+            ),
+          );
+      emit(state.copyWith(
+        status: TaskDetailsStatus.loaded,
+        task: updated,
+        activities: actPage.items,
+      ));
     } on Failure catch (f) {
       emit(state.copyWith(
         status: TaskDetailsStatus.loaded,
@@ -160,7 +232,35 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
     try {
       final updated =
           await _tasksRepository.assignTask(event.taskId, event.assignedTo);
-      emit(state.copyWith(status: TaskDetailsStatus.loaded, task: updated));
+      if (event.actorUserId != null && event.actorUserId!.isNotEmpty) {
+        try {
+          await _activityRepository.logActivity(
+            CreateActivityRequest(
+              user: event.actorUserId!,
+              project: updated.project.id,
+              task: updated.id,
+              action: ActivityAction.assigned,
+              entityType: ActivityEntityType.task,
+              description: updated.assignedTo != null
+                  ? 'Assigned "${updated.title}" to ${updated.assignedTo!.name}'
+                  : 'Unassigned "${updated.title}"',
+            ),
+          );
+        } catch (_) {}
+      }
+      final actPage = await _activityRepository
+          .getActivity(taskId: event.taskId, limit: 20)
+          .catchError(
+            (_) => PaginatedResponse<ActivityLogModel>(
+              items: state.activities,
+              meta: PaginationMeta.empty(),
+            ),
+          );
+      emit(state.copyWith(
+        status: TaskDetailsStatus.loaded,
+        task: updated,
+        activities: actPage.items,
+      ));
     } on Failure catch (f) {
       emit(state.copyWith(
         status: TaskDetailsStatus.loaded,

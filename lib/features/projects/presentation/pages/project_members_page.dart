@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
@@ -24,7 +23,6 @@ class ProjectMembersPage extends StatefulWidget {
 class _ProjectMembersPageState extends State<ProjectMembersPage> {
   final _searchController = TextEditingController();
   Timer? _debounce;
-  ProjectMemberRole _newMemberRole = ProjectMemberRole.member;
 
   @override
   void initState() {
@@ -43,7 +41,7 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
 
   void _onSearchChanged(String query) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () {
+    _debounce = Timer(const Duration(milliseconds: 300), () {
       if (mounted) {
         context.read<ProjectMembersBloc>().add(
               UserSearchRequested(projectId: widget.projectId, query: query),
@@ -52,7 +50,7 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
     });
   }
 
-  Future<void> _confirmRemove(UserSummaryModel user) async {
+  Future<void> _confirmRemove(UserSummaryModel user, String actorId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -72,7 +70,11 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
     );
     if (confirmed == true && mounted) {
       context.read<ProjectMembersBloc>().add(
-            MemberRemoved(projectId: widget.projectId, userId: user.id),
+            MemberRemoved(
+              projectId: widget.projectId,
+              userId: user.id,
+              actorUserId: actorId,
+            ),
           );
     }
   }
@@ -147,35 +149,10 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: SearchField(
-                                  controller: _searchController,
-                                  hint: 'Search users by name or email...',
-                                  onChanged: _onSearchChanged,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              DropdownButton<ProjectMemberRole>(
-                                value: _newMemberRole,
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: ProjectMemberRole.member,
-                                    child: Text('Member'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: ProjectMemberRole.admin,
-                                    child: Text('Admin'),
-                                  ),
-                                ],
-                                onChanged: (role) {
-                                  if (role != null) {
-                                    setState(() => _newMemberRole = role);
-                                  }
-                                },
-                              ),
-                            ],
+                          SearchField(
+                            controller: _searchController,
+                            hint: 'Search users by name or email...',
+                            onChanged: _onSearchChanged,
                           ),
                           if (state.isSearching) ...[
                             const SizedBox(height: 12),
@@ -184,32 +161,33 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
                           if (state.searchResults.isNotEmpty) ...[
                             const SizedBox(height: 8),
                             const Divider(),
-                            ...state.searchResults.map(
-                              (user) => ListTile(
-                                leading: UserAvatar(
-                                  name: user.name,
-                                  imageUrl: user.profileImage,
-                                  radius: 18,
+                            ...state.searchResults.take(8).map(
+                                  (user) => ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: UserAvatar(
+                                      name: user.name,
+                                      imageUrl: user.profileImage,
+                                      radius: 18,
+                                    ),
+                                    title: Text(user.name),
+                                    subtitle: Text(user.email),
+                                    trailing: FilledButton.tonal(
+                                      onPressed: state.status ==
+                                              ProjectMembersStatus.submitting
+                                          ? null
+                                          : () => context
+                                              .read<ProjectMembersBloc>()
+                                              .add(
+                                                MemberAdded(
+                                                  projectId: widget.projectId,
+                                                  userId: user.id,
+                                                  actorUserId: currentUserId,
+                                                ),
+                                              ),
+                                      child: const Text('Add'),
+                                    ),
+                                  ),
                                 ),
-                                title: Text(user.name),
-                                subtitle: Text(user.email),
-                                trailing: FilledButton.tonal(
-                                  onPressed: state.status ==
-                                          ProjectMembersStatus.submitting
-                                      ? null
-                                      : () => context
-                                          .read<ProjectMembersBloc>()
-                                          .add(
-                                            MemberAdded(
-                                              projectId: widget.projectId,
-                                              userId: user.id,
-                                              role: _newMemberRole,
-                                            ),
-                                          ),
-                                  child: const Text('Add'),
-                                ),
-                              ),
-                            ),
                           ],
                         ],
                       ),
@@ -221,32 +199,31 @@ class _ProjectMembersPageState extends State<ProjectMembersPage> {
                   title: 'Members (${project.members.length})',
                 ),
                 const SizedBox(height: 8),
-                Card(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: project.members.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final member = project.members[index];
-                      final isOwner = project.isOwner(member.user.id);
-                      return MemberTile(
-                        member: member,
-                        isOwner: isOwner,
-                        canManage: canManage,
-                        onRoleChanged: (role) =>
-                            context.read<ProjectMembersBloc>().add(
-                                  MemberRoleChanged(
-                                    projectId: widget.projectId,
-                                    userId: member.user.id,
-                                    role: role,
-                                  ),
-                                ),
-                        onRemove: () => _confirmRemove(member.user),
-                      );
-                    },
+                if (project.members.isEmpty)
+                  const EmptyStateView(
+                    title: 'No members yet',
+                    message: 'Add team members above to collaborate.',
+                  )
+                else
+                  Card(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: project.members.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final member = project.members[index];
+                        final isOwner = project.isOwner(member.user.id);
+                        return MemberTile(
+                          member: member,
+                          isOwner: isOwner,
+                          canManage: canManage,
+                          onRemove: () =>
+                              _confirmRemove(member.user, currentUserId),
+                        );
+                      },
+                    ),
                   ),
-                ),
               ],
             ),
           );

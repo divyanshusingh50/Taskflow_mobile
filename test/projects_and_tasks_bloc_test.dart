@@ -239,6 +239,7 @@ void main() {
         );
         when(
           () => notificationsRepository.getNotifications(
+            recipientId: 'u1',
             page: any(named: 'page'),
             limit: any(named: 'limit'),
           ),
@@ -253,18 +254,24 @@ void main() {
             ),
           ),
         );
-        when(() => notificationsRepository.getUnreadCount())
+        when(() => notificationsRepository.getUnreadCount(recipientId: 'u1'))
             .thenAnswer((_) async => 1);
-        when(() => notificationsRepository.markAsRead('n1'))
-            .thenAnswer((_) async => unread.copyWith(isRead: true));
+        when(
+          () => notificationsRepository.markAsRead(
+            'n1',
+            recipientId: any(named: 'recipientId'),
+          ),
+        ).thenAnswer((_) async => unread.copyWith(isRead: true));
         return NotificationsBloc(
           notificationsRepository: notificationsRepository,
         );
       },
       act: (bloc) async {
-        bloc.add(const NotificationsRequested());
+        bloc.add(const NotificationsRequested(recipientId: 'u1'));
         await Future<void>.delayed(Duration.zero);
-        bloc.add(const NotificationMarkedRead('n1'));
+        bloc.add(
+          const NotificationMarkedRead(notificationId: 'n1', recipientId: 'u1'),
+        );
       },
       verify: (bloc) {
         expect(bloc.state.unreadCount, 0);

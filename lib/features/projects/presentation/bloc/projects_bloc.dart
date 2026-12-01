@@ -4,6 +4,8 @@ import 'package:taskflow_mobile/core/constants/app_constants.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
+import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
+import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
 
@@ -50,16 +52,21 @@ class ProjectSaved extends ProjectsEvent {
     this.projectId,
     required this.name,
     this.description,
+    this.ownerId,
     this.color,
+    this.status,
   });
 
   final String? projectId;
   final String name;
   final String? description;
+  final String? ownerId;
   final String? color;
+  final ProjectStatus? status;
 
   @override
-  List<Object?> get props => [projectId, name, description, color];
+  List<Object?> get props =>
+      [projectId, name, description, ownerId, color, status];
 }
 
 enum ProjectsLoadStatus {
@@ -137,8 +144,11 @@ class ProjectsState extends Equatable {
 }
 
 class ProjectsBloc extends Bloc<ProjectsEvent, ProjectsState> {
-  ProjectsBloc({required ProjectsRepository projectsRepository})
-      : _projectsRepository = projectsRepository,
+  ProjectsBloc({
+    required ProjectsRepository projectsRepository,
+    ActivityRepository? activityRepository,
+  })  : _projectsRepository = projectsRepository,
+        _activityRepository = activityRepository,
         super(const ProjectsState()) {
     on<ProjectsRequested>(_onRequested);
     on<ProjectsNextPageRequested>(_onNextPage);
@@ -148,6 +158,7 @@ class ProjectsBloc extends Bloc<ProjectsEvent, ProjectsState> {
   }
 
   final ProjectsRepository _projectsRepository;
+  final ActivityRepository? _activityRepository;
 
   Future<void> _onRequested(
     ProjectsRequested event,
@@ -249,22 +260,53 @@ class ProjectsBloc extends Bloc<ProjectsEvent, ProjectsState> {
       clearLastSaved: true,
     ));
     try {
+      final trimmedName = event.name.trim();
+      final trimmedDesc = event.description?.trim() ?? '';
+      final effectiveDesc = trimmedDesc.isEmpty ? trimmedName : trimmedDesc;
+
       final saved = event.projectId == null
           ? await _projectsRepository.createProject(
               ProjectCreateRequest(
-                name: event.name.trim(),
-                description: event.description?.trim(),
+                name: trimmedName,
+                description: effectiveDesc,
+                owner: event.ownerId ?? '',
+                members: event.ownerId != null && event.ownerId!.isNotEmpty
+                    ? [event.ownerId!]
+                    : const [],
                 color: event.color,
+                status: event.status ?? ProjectStatus.active,
               ),
             )
           : await _projectsRepository.updateProject(
               event.projectId!,
               ProjectUpdateRequest(
-                name: event.name.trim(),
-                description: event.description?.trim(),
+                name: trimmedName,
+                description: effectiveDesc,
                 color: event.color,
+                status: event.status,
               ),
             );
+
+      if (_activityRepository != null &&
+          event.ownerId != null &&
+          event.ownerId!.isNotEmpty) {
+        try {
+          await _activityRepository.logActivity(
+            CreateActivityRequest(
+              user: event.ownerId!,
+              project: saved.id,
+              action: event.projectId == null
+                  ? ActivityAction.created
+                  : ActivityAction.updated,
+              entityType: ActivityEntityType.project,
+              description: event.projectId == null
+                  ? 'Created project "${saved.name}"'
+                  : 'Updated project "${saved.name}"',
+            ),
+          );
+        } catch (_) {}
+      }
+
       emit(state.copyWith(
         status: ProjectsLoadStatus.submitted,
         lastSavedProject: saved,

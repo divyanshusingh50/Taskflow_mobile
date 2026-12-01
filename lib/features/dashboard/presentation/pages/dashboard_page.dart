@@ -27,9 +27,12 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     context.read<DashboardBloc>().add(const DashboardRequested());
-    context
-        .read<NotificationsBloc>()
-        .add(const NotificationUnreadCountRequested());
+    final userId = context.read<AuthBloc>().currentUser?.id ?? '';
+    if (userId.isNotEmpty) {
+      context
+          .read<NotificationsBloc>()
+          .add(NotificationUnreadCountRequested(recipientId: userId));
+    }
   }
 
   @override
@@ -120,9 +123,12 @@ class _DashboardPageState extends State<DashboardPage> {
               context
                   .read<DashboardBloc>()
                   .add(const DashboardRequested(refresh: true));
-              context
-                  .read<NotificationsBloc>()
-                  .add(const NotificationUnreadCountRequested());
+              final uid = context.read<AuthBloc>().currentUser?.id ?? '';
+              if (uid.isNotEmpty) {
+                context
+                    .read<NotificationsBloc>()
+                    .add(NotificationUnreadCountRequested(recipientId: uid));
+              }
             },
             child: ListView(
               padding: const EdgeInsets.all(16),

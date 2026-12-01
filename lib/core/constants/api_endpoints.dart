@@ -13,52 +13,67 @@ class ApiEndpoints {
     return 'https://scion-matrix-emerald.ngrok-free.dev/api';
   }
 
-  // Auth
-  static const String register = '/auth/signup';
+  /// Root server origin (without `/api`) for health endpoints `/` and `/health`.
+  static String get serverOrigin {
+    final url = baseUrl.trim();
+    if (url.endsWith('/api')) {
+      return url.substring(0, url.length - 4);
+    }
+    if (url.endsWith('/api/')) {
+      return url.substring(0, url.length - 5);
+    }
+    return url;
+  }
+
+  // Health Check (root-mounted in server.js)
+  static String get rootWelcome => '$serverOrigin/';
+  static String get health => '$serverOrigin/health';
+
+  // Auth (/api/auth)
+  static const String signup = '/auth/signup';
   static const String login = '/auth/login';
   static const String me = '/auth/me';
   static const String logout = '/auth/logout';
-  static const String forgotPassword = '/auth/forgot-password';
 
   static const Set<String> publicEndpoints = {
-    register,
+    signup,
     login,
-    forgotPassword,
+    '/',
+    '/health',
   };
 
-  // Users & Profile
-  static const String userProfile = '/users/profile';
-  static const String changePassword = '/users/change-password';
-  static const String searchUsers = '/users/search';
+  // Users (/api/user — singular)
+  static const String users = '/user';
+  static String userById(String uid) => '/user/$uid';
 
-  // Projects
+  // Projects (/api/projects)
   static const String projects = '/projects';
   static String projectById(String id) => '/projects/$id';
-  static String archiveProject(String id) => '/projects/$id/archive';
   static String projectMembers(String id) => '/projects/$id/members';
   static String projectMember(String projectId, String userId) =>
       '/projects/$projectId/members/$userId';
 
-  // Tasks
+  // Tasks (/api/tasks)
   static const String tasks = '/tasks';
   static String taskById(String id) => '/tasks/$id';
-  static String taskStatus(String id) => '/tasks/$id/status';
-  static String taskAssign(String id) => '/tasks/$id/assign';
 
-  // Comments
-  static String taskComments(String taskId) => '/tasks/$taskId/comments';
-  static String commentById(String commentId) => '/comments/$commentId';
+  // Comments (/api/comments/:id/comments)
+  static String taskComments(String taskId) => '/comments/$taskId/comments';
 
-  // Notifications
+  // Notifications (/api/notifications — note: uses PUT and unreadcount)
   static const String notifications = '/notifications';
-  static const String unreadNotificationCount = '/notifications/unread-count';
+  static const String unreadNotificationCount = '/notifications/unreadcount';
   static String markNotificationRead(String id) => '/notifications/$id/read';
-  static const String markAllNotificationsRead = '/notifications/read-all';
+  static const String markAllNotificationsRead =
+      '/notifications/mark-all-read';
 
-  // Activity
+  // Activity (/api/activity)
   static const String activity = '/activity';
+  static String projectActivity(String projectId) =>
+      '/activity/project/$projectId';
+  static String taskActivity(String taskId) => '/activity/task/$taskId';
 
-  // Dashboard
+  // Dashboard (optional / client-aggregated fallback if unmounted)
   static const String dashboardSummary = '/dashboard/summary';
   static const String dashboardTrends = '/dashboard/trends';
 }

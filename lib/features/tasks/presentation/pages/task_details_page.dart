@@ -10,7 +10,6 @@ import 'package:taskflow_mobile/core/widgets/state_views.dart';
 import 'package:taskflow_mobile/core/widgets/status_priority_chips.dart';
 import 'package:taskflow_mobile/core/widgets/user_avatar.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:taskflow_mobile/features/comments/data/models/comment_model.dart';
 import 'package:taskflow_mobile/features/comments/presentation/bloc/comments_bloc.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/bloc/task_details_bloc.dart';
@@ -26,6 +25,7 @@ class TaskDetailsPage extends StatefulWidget {
 
 class _TaskDetailsPageState extends State<TaskDetailsPage> {
   final _commentController = TextEditingController();
+  int _selectedSection = 0; // 0 = Comments, 1 = History
 
   @override
   void initState() {
@@ -44,16 +44,17 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Archive task'),
-        content: Text('Archive "${task.title}"?'),
+        title: const Text('Delete task'),
+        content: Text('Delete "${task.title}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Archive'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -65,43 +66,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     }
   }
 
-  Future<void> _editComment(CommentModel comment) async {
-    final controller = TextEditingController(text: comment.message);
-    final updatedText = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit comment'),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          decoration: const InputDecoration(hintText: 'Update your comment'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final err = Validators.commentMessage(controller.text);
-              if (err == null) {
-                Navigator.of(context).pop(controller.text.trim());
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (updatedText != null && mounted) {
-      context.read<CommentsBloc>().add(
-            CommentEdited(commentId: comment.id, message: updatedText),
-          );
-    }
-  }
-
-  void _sendComment() {
+  void _sendComment(String currentUserId) {
     final err = Validators.commentMessage(_commentController.text);
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
@@ -110,6 +75,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
     context.read<CommentsBloc>().add(
           CommentAdded(
             taskId: widget.taskId,
+            userId: currentUserId,
             message: _commentController.text.trim(),
           ),
         );
@@ -124,7 +90,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
       listener: (context, state) {
         if (state.status == TaskDetailsStatus.archived) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Task archived')),
+            const SnackBar(content: Text('Task deleted')),
           );
           context.pop(true);
         } else if (state.errorMessage != null && state.task != null) {
@@ -140,7 +106,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
         final task = state.task;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Task Details'),
+            title: const Text('Task details'),
             actions: [
               if (task != null) ...[
                 IconButton(
@@ -160,19 +126,19 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                   onSelected: (value) {
                     if (value == 'activity') {
                       context.push('${RoutePaths.activity}?taskId=${task.id}');
-                    } else if (value == 'archive') {
+                    } else if (value == 'delete') {
                       _confirmArchive(task);
                     }
                   },
                   itemBuilder: (context) => const [
                     PopupMenuItem(
                       value: 'activity',
-                      child: Text('View activity'),
+                      child: Text('Full activity log'),
                     ),
                     PopupMenuItem(
-                      value: 'archive',
+                      value: 'delete',
                       child: Text(
-                        'Archive task',
+                        'Delete task',
                         style: TextStyle(color: Colors.red),
                       ),
                     ),
@@ -214,60 +180,88 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  Text(
+                    task.title,
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      PriorityChip(priority: task.priority),
+                      StatusChip(status: task.status),
+                      ...task.tags.map(
+                        (t) => Chip(
+                          label: Text(t),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            task.project.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelLarge
-                                ?.copyWith(color: AppColors.primary),
+                          _InfoRow(label: 'Project', value: task.project.name),
+                          const Divider(height: 18),
+                          _InfoRow(
+                            label: 'Created by',
+                            value: task.createdBy.name,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            task.title,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                          const Divider(height: 18),
+                          _InfoRow(
+                            label: 'Assignee',
+                            value: task.assignedTo?.name ?? 'Unassigned',
                           ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              StatusChip(status: task.status),
-                              PriorityChip(priority: task.priority),
-                            ],
+                          const Divider(height: 18),
+                          _InfoRow(
+                            label: 'Due date',
+                            value: task.dueDate != null
+                                ? DateFormatter.formatDate(task.dueDate)
+                                : '—',
+                            valueColor:
+                                task.isOverdue ? AppColors.overdue : null,
                           ),
-                          if (task.description != null &&
-                              task.description!.trim().isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            Text(task.description!),
-                          ],
-                          if (task.tags.isNotEmpty) ...[
-                            const SizedBox(height: 14),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: task.tags
-                                  .map(
-                                    (t) => Chip(
-                                      label: Text('#$t'),
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ],
+                          const Divider(height: 18),
+                          _InfoRow(
+                            label: 'Completed',
+                            value: task.completedAt != null
+                                ? DateFormatter.formatDate(task.completedAt)
+                                : '—',
+                          ),
                         ],
                       ),
                     ),
                   ),
+                  if (task.description != null &&
+                      task.description!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Description',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(task.description!),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Card(
                     child: Padding(
@@ -279,7 +273,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                             'Workflow & Assignment',
                             style: Theme.of(context)
                                 .textTheme
-                                .titleMedium
+                                .titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 12),
@@ -312,6 +306,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                                             TaskStatusUpdated(
                                               taskId: task.id,
                                               status: value,
+                                              actorUserId: currentUserId,
                                             ),
                                           );
                                     }
@@ -319,8 +314,8 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                           ),
                           const SizedBox(height: 12),
                           DropdownButtonFormField<String?>(
-                            initialValue: state.projectMembers.any(
-                              (m) => m.user.id == task.assignedTo?.id,
+                            initialValue: state.assignableUsers.any(
+                              (u) => u.id == task.assignedTo?.id,
                             )
                                 ? task.assignedTo?.id
                                 : null,
@@ -331,10 +326,10 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                                 value: null,
                                 child: Text('Unassigned'),
                               ),
-                              ...state.projectMembers.map(
-                                (m) => DropdownMenuItem(
-                                  value: m.user.id,
-                                  child: Text(m.user.name),
+                              ...state.assignableUsers.map(
+                                (u) => DropdownMenuItem(
+                                  value: u.id,
+                                  child: Text(u.name),
                                 ),
                               ),
                             ],
@@ -345,207 +340,271 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                                           TaskAssigneeUpdated(
                                             taskId: task.id,
                                             assignedTo: value,
+                                            actorUserId: currentUserId,
                                           ),
                                         );
                                   },
                           ),
-                          const SizedBox(height: 12),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: UserAvatar(
-                              name: task.createdBy.name,
-                              imageUrl: task.createdBy.profileImage,
-                              radius: 16,
-                            ),
-                            title: Text('Created by ${task.createdBy.name}'),
-                            subtitle: Text(
-                              DateFormatter.formatDateTime(task.createdAt),
-                            ),
-                          ),
-                          if (task.dueDate != null)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.event_outlined,
-                                color: task.isOverdue
-                                    ? AppColors.overdue
-                                    : null,
-                              ),
-                              title: Text(
-                                'Due ${DateFormatter.formatDateTime(task.dueDate)}',
-                                style: TextStyle(
-                                  color: task.isOverdue
-                                      ? AppColors.overdue
-                                      : null,
-                                ),
-                              ),
-                            ),
-                          if (task.completedAt != null)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                Icons.check_circle_outline,
-                                color: AppColors.completed,
-                              ),
-                              title: Text(
-                                'Completed ${DateFormatter.formatDateTime(task.completedAt)}',
-                              ),
-                            ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  const SectionHeader(title: 'Comments'),
-                  const SizedBox(height: 8),
-                  BlocConsumer<CommentsBloc, CommentsState>(
-                    listener: (context, commentState) {
-                      if (commentState.errorMessage != null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(commentState.errorMessage!),
-                            backgroundColor: AppColors.error,
-                          ),
-                        );
-                      }
-                    },
+                  const SizedBox(height: 16),
+                  BlocBuilder<CommentsBloc, CommentsState>(
                     builder: (context, commentState) {
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            children: [
-                              if (commentState.status ==
-                                      CommentsStatus.loading &&
-                                  commentState.comments.isEmpty)
-                                const Padding(
-                                  padding: EdgeInsets.all(16),
-                                  child: CircularProgressIndicator(),
-                                )
-                              else if (commentState.comments.isEmpty)
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16),
-                                  child: Text('No comments yet. Start the discussion!'),
-                                )
-                              else
-                                ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: commentState.comments.length,
-                                  separatorBuilder: (_, _) => const Divider(),
-                                  itemBuilder: (context, index) {
-                                    final c = commentState.comments[index];
-                                    final isOwn = c.user.id == currentUserId;
-                                    return ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: UserAvatar(
-                                        name: c.user.name,
-                                        imageUrl: c.user.profileImage,
-                                        radius: 16,
-                                      ),
-                                      title: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              c.user.name,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                          ),
-                                          Text(
-                                            DateFormatter.formatTimeAgo(
-                                              c.createdAt,
-                                            ),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                        ],
-                                      ),
-                                      subtitle: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const SizedBox(height: 4),
-                                          Text(c.message),
-                                          if (c.isEdited)
-                                            Text(
-                                              '(edited)',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall,
-                                            ),
-                                        ],
-                                      ),
-                                      trailing: isOwn
-                                          ? PopupMenuButton<String>(
-                                              onSelected: (v) {
-                                                if (v == 'edit') {
-                                                  _editComment(c);
-                                                } else if (v == 'delete') {
-                                                  context
-                                                      .read<CommentsBloc>()
-                                                      .add(CommentDeleted(c.id));
-                                                }
-                                              },
-                                              itemBuilder: (_) => const [
-                                                PopupMenuItem(
-                                                  value: 'edit',
-                                                  child: Text('Edit'),
-                                                ),
-                                                PopupMenuItem(
-                                                  value: 'delete',
-                                                  child: Text(
-                                                    'Delete',
-                                                    style: TextStyle(
-                                                      color: Colors.red,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            )
-                                          : null,
-                                    );
-                                  },
-                                ),
-                              const Divider(),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _commentController,
-                                      minLines: 1,
-                                      maxLines: 3,
-                                      decoration: const InputDecoration(
-                                        hintText: 'Write a comment...',
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  IconButton.filled(
-                                    tooltip: 'Send comment',
-                                    onPressed: commentState.status ==
-                                            CommentsStatus.submitting
-                                        ? null
-                                        : _sendComment,
-                                    icon: const Icon(Icons.send),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                      return Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE5E7EB).withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            _SectionTab(
+                              label: 'Comments (${commentState.comments.length})',
+                              selected: _selectedSection == 0,
+                              onTap: () => setState(() => _selectedSection = 0),
+                            ),
+                            _SectionTab(
+                              label: 'History (${state.activities.length})',
+                              selected: _selectedSection == 1,
+                              onTap: () => setState(() => _selectedSection = 1),
+                            ),
+                          ],
                         ),
                       );
                     },
                   ),
+                  const SizedBox(height: 12),
+                  if (_selectedSection == 0)
+                    BlocConsumer<CommentsBloc, CommentsState>(
+                      listener: (context, commentState) {
+                        if (commentState.errorMessage != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(commentState.errorMessage!),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                        }
+                      },
+                      builder: (context, commentState) {
+                        return Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              children: [
+                                if (commentState.status ==
+                                        CommentsStatus.loading &&
+                                    commentState.comments.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: CircularProgressIndicator(),
+                                  )
+                                else if (commentState.comments.isEmpty)
+                                  const Padding(
+                                    padding:
+                                        EdgeInsets.symmetric(vertical: 16),
+                                    child: Text(
+                                      'No comments yet. Start the discussion!',
+                                    ),
+                                  )
+                                else
+                                  ListView.separated(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    itemCount: commentState.comments.length,
+                                    separatorBuilder: (_, _) => const Divider(),
+                                    itemBuilder: (context, index) {
+                                      final c = commentState.comments[index];
+                                      return ListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        leading: UserAvatar(
+                                          name: c.user.name,
+                                          imageUrl: c.user.profileImage,
+                                          radius: 16,
+                                        ),
+                                        title: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                c.user.name,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              DateFormatter.formatTimeAgo(
+                                                c.createdAt,
+                                              ),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                          ],
+                                        ),
+                                        subtitle: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const SizedBox(height: 4),
+                                            Text(c.message),
+                                            if (c.isEdited)
+                                              Text(
+                                                '(edited)',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall,
+                                              ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                const Divider(),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _commentController,
+                                        minLines: 1,
+                                        maxLines: 3,
+                                        decoration: const InputDecoration(
+                                          hintText: 'Write a comment...',
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    IconButton.filled(
+                                      tooltip: 'Send comment',
+                                      onPressed: commentState.status ==
+                                              CommentsStatus.submitting
+                                          ? null
+                                          : () => _sendComment(currentUserId),
+                                      icon: const Icon(Icons.send),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  else if (state.activities.isEmpty)
+                    const EmptyStateView(
+                      title: 'No task history yet',
+                      message: 'Changes to this task will appear here.',
+                      icon: Icons.history,
+                    )
+                  else
+                    Card(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: state.activities.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final log = state.activities[index];
+                          return ListTile(
+                            leading: UserAvatar(
+                              name: log.user.name,
+                              imageUrl: log.user.profileImage,
+                              radius: 16,
+                            ),
+                            title: Text(log.description),
+                            subtitle: Text(
+                              '${log.user.name} • ${DateFormatter.formatTimeAgo(log.createdAt)}',
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                 ],
               ),
             );
           }(),
         );
       },
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: valueColor,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTab extends StatelessWidget {
+  const _SectionTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.cardLight : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected
+                  ? AppColors.textPrimaryLight
+                  : AppColors.textSecondaryLight,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

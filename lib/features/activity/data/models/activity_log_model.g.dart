@@ -30,3 +30,30 @@ Json? _$JsonConverterToJson<Json, Value>(
   Value? value,
   Json? Function(Value value) toJson,
 ) => value == null ? null : toJson(value);
+
+CreateActivityRequest _$CreateActivityRequestFromJson(
+  Map<String, dynamic> json,
+) => CreateActivityRequest(
+  user: json['user'] as String,
+  action: const ActivityActionConverter().fromJson(json['action']),
+  description: json['description'] as String,
+  project: json['project'] as String?,
+  task: json['task'] as String?,
+  entityType: const ActivityEntityTypeConverter().fromJson(json['entityType']),
+  metadata: json['metadata'] as Map<String, dynamic>?,
+);
+
+Map<String, dynamic> _$CreateActivityRequestToJson(
+  CreateActivityRequest instance,
+) => <String, dynamic>{
+  'user': instance.user,
+  'action': const ActivityActionConverter().toJson(instance.action),
+  'description': instance.description,
+  'project': instance.project,
+  'task': instance.task,
+  'entityType': _$JsonConverterToJson<dynamic, ActivityEntityType>(
+    instance.entityType,
+    const ActivityEntityTypeConverter().toJson,
+  ),
+  'metadata': instance.metadata,
+};

@@ -1,6 +1,9 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
+import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
+import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
 import 'package:taskflow_mobile/features/comments/data/models/comment_model.dart';
 import 'package:taskflow_mobile/features/comments/data/repositories/comments_repository.dart';
 
@@ -21,32 +24,18 @@ class CommentsRequested extends CommentsEvent {
 }
 
 class CommentAdded extends CommentsEvent {
-  const CommentAdded({required this.taskId, required this.message});
+  const CommentAdded({
+    required this.taskId,
+    required this.userId,
+    required this.message,
+  });
 
   final String taskId;
+  final String userId;
   final String message;
 
   @override
-  List<Object?> get props => [taskId, message];
-}
-
-class CommentEdited extends CommentsEvent {
-  const CommentEdited({required this.commentId, required this.message});
-
-  final String commentId;
-  final String message;
-
-  @override
-  List<Object?> get props => [commentId, message];
-}
-
-class CommentDeleted extends CommentsEvent {
-  const CommentDeleted(this.commentId);
-
-  final String commentId;
-
-  @override
-  List<Object?> get props => [commentId];
+  List<Object?> get props => [taskId, userId, message];
 }
 
 enum CommentsStatus { initial, loading, loaded, empty, submitting, failure }
@@ -80,16 +69,18 @@ class CommentsState extends Equatable {
 }
 
 class CommentsBloc extends Bloc<CommentsEvent, CommentsState> {
-  CommentsBloc({required CommentsRepository commentsRepository})
-      : _commentsRepository = commentsRepository,
+  CommentsBloc({
+    required CommentsRepository commentsRepository,
+    ActivityRepository? activityRepository,
+  })  : _commentsRepository = commentsRepository,
+        _activityRepository = activityRepository,
         super(const CommentsState()) {
     on<CommentsRequested>(_onRequested);
     on<CommentAdded>(_onAdded);
-    on<CommentEdited>(_onEdited);
-    on<CommentDeleted>(_onDeleted);
   }
 
   final CommentsRepository _commentsRepository;
+  final ActivityRepository? _activityRepository;
 
   Future<void> _onRequested(
     CommentsRequested event,
@@ -118,8 +109,24 @@ class CommentsBloc extends Bloc<CommentsEvent, CommentsState> {
   ) async {
     emit(state.copyWith(status: CommentsStatus.submitting, clearError: true));
     try {
-      final created =
-          await _commentsRepository.addComment(event.taskId, event.message);
+      final created = await _commentsRepository.addComment(
+        taskId: event.taskId,
+        userId: event.userId,
+        message: event.message,
+      );
+      if (_activityRepository != null && event.userId.isNotEmpty) {
+        try {
+          await _activityRepository.logActivity(
+            CreateActivityRequest(
+              user: event.userId,
+              task: event.taskId,
+              action: ActivityAction.commented,
+              entityType: ActivityEntityType.comment,
+              description: 'Added a comment: "${event.message.trim()}"',
+            ),
+          );
+        } catch (_) {}
+      }
       final updated = [...state.comments, created];
       emit(state.copyWith(status: CommentsStatus.loaded, comments: updated));
     } on Failure catch (f) {
@@ -127,49 +134,6 @@ class CommentsBloc extends Bloc<CommentsEvent, CommentsState> {
         status: state.comments.isEmpty
             ? CommentsStatus.empty
             : CommentsStatus.loaded,
-        errorMessage: f.message,
-      ));
-    }
-  }
-
-  Future<void> _onEdited(
-    CommentEdited event,
-    Emitter<CommentsState> emit,
-  ) async {
-    emit(state.copyWith(status: CommentsStatus.submitting, clearError: true));
-    try {
-      final updatedComment = await _commentsRepository.updateComment(
-        event.commentId,
-        event.message,
-      );
-      final updated = state.comments
-          .map((c) => c.id == event.commentId ? updatedComment : c)
-          .toList();
-      emit(state.copyWith(status: CommentsStatus.loaded, comments: updated));
-    } on Failure catch (f) {
-      emit(state.copyWith(
-        status: CommentsStatus.loaded,
-        errorMessage: f.message,
-      ));
-    }
-  }
-
-  Future<void> _onDeleted(
-    CommentDeleted event,
-    Emitter<CommentsState> emit,
-  ) async {
-    emit(state.copyWith(status: CommentsStatus.submitting, clearError: true));
-    try {
-      await _commentsRepository.deleteComment(event.commentId);
-      final updated =
-          state.comments.where((c) => c.id != event.commentId).toList();
-      emit(state.copyWith(
-        status: updated.isEmpty ? CommentsStatus.empty : CommentsStatus.loaded,
-        comments: updated,
-      ));
-    } on Failure catch (f) {
-      emit(state.copyWith(
-        status: CommentsStatus.loaded,
         errorMessage: f.message,
       ));
     }

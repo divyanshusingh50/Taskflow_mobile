@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:taskflow_mobile/app/dependency_injection.dart';
 import 'package:taskflow_mobile/app/route_paths.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/date_formatter.dart';
@@ -10,9 +11,11 @@ import 'package:taskflow_mobile/core/widgets/app_button.dart';
 import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
 import 'package:taskflow_mobile/core/widgets/user_avatar.dart';
+import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_event.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_state.dart';
+import 'package:taskflow_mobile/features/profile/data/repositories/profile_repository.dart';
 import 'package:taskflow_mobile/features/profile/presentation/bloc/profile_bloc.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -55,15 +58,90 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _saveProfile() {
+  void _saveProfile(String uid) {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final imageUrl = _imageUrlController.text.trim();
     context.read<ProfileBloc>().add(
           ProfileUpdateSubmitted(
+            uid: uid,
             name: _nameController.text.trim(),
             profileImage: imageUrl.isEmpty ? null : imageUrl,
           ),
         );
+  }
+
+  Future<void> _showTeamDirectory() async {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.65,
+        maxChildSize: 0.9,
+        builder: (context, scrollController) {
+          return FutureBuilder<List<UserModel>>(
+            future: sl<ProfileRepository>().getAllUsers(forceRefresh: true),
+            builder: (context, snapshot) {
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Team Directory',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 12),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Expanded(
+                        child: AppLoader(message: 'Loading users...'),
+                      )
+                    else if (snapshot.hasError)
+                      Expanded(
+                        child: ErrorStateView(
+                          message: snapshot.error.toString(),
+                        ),
+                      )
+                    else if ((snapshot.data ?? []).isEmpty)
+                      const Expanded(
+                        child: EmptyStateView(
+                          title: 'No users found',
+                          message: 'No team members returned from /api/user.',
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: ListView.separated(
+                          controller: scrollController,
+                          itemCount: snapshot.data!.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (context, idx) {
+                            final member = snapshot.data![idx];
+                            return ListTile(
+                              leading: UserAvatar(
+                                name: member.name,
+                                imageUrl: member.profileImage,
+                              ),
+                              title: Text(member.name),
+                              subtitle: Text(member.email),
+                              trailing: Chip(
+                                label: Text(member.role.name.toUpperCase()),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _confirmLogout() async {
@@ -251,7 +329,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                     label: 'Save',
                                     isLoading: state.status ==
                                         ProfileStatus.submitting,
-                                    onPressed: _saveProfile,
+                                    onPressed: () => _saveProfile(user.id),
                                   ),
                                 ),
                               ],
@@ -282,10 +360,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Column(
                     children: [
                       ListTile(
-                        leading: const Icon(Icons.settings_outlined),
-                        title: const Text('Settings'),
+                        leading: const Icon(Icons.group_outlined),
+                        title: const Text('Team directory'),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push(RoutePaths.settings),
+                        onTap: _showTeamDirectory,
                       ),
                       const Divider(height: 1),
                       ListTile(
@@ -293,6 +371,13 @@ class _ProfilePageState extends State<ProfilePage> {
                         title: const Text('Activity history'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push(RoutePaths.activity),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.settings_outlined),
+                        title: const Text('Settings'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push(RoutePaths.settings),
                       ),
                     ],
                   ),

@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:taskflow_mobile/core/errors/api_exception.dart';
+import 'package:taskflow_mobile/core/models/json_helpers.dart';
 
 class PaginationMeta extends Equatable {
   const PaginationMeta({
@@ -27,18 +28,11 @@ class PaginationMeta extends Equatable {
 
   factory PaginationMeta.fromJson(Map<String, dynamic> json) {
     return PaginationMeta(
-      page: _asInt(json['page'], 1),
-      limit: _asInt(json['limit'], 20),
-      total: _asInt(json['total'], 0),
-      totalPages: _asInt(json['totalPages'], 0),
+      page: safeInt(json['page'], 1),
+      limit: safeInt(json['limit'], 20),
+      total: safeInt(json['total'], 0),
+      totalPages: safeInt(json['totalPages'], 0),
     );
-  }
-
-  static int _asInt(dynamic value, int fallback) {
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    if (value is String) return int.tryParse(value) ?? fallback;
-    return fallback;
   }
 
   @override
@@ -64,7 +58,9 @@ class ApiResponseParser {
   static Map<String, dynamic> asMap(dynamic body) {
     if (body is Map<String, dynamic>) return body;
     if (body is Map) return Map<String, dynamic>.from(body);
-    throw const ApiException(message: 'Unexpected response format from server.');
+    throw const ApiException(
+      message: 'Unexpected response format from server.',
+    );
   }
 
   static void ensureSuccess(Map<String, dynamic> envelope) {
@@ -73,7 +69,9 @@ class ApiResponseParser {
       final fieldErrors = rawErrors is List
           ? rawErrors
               .whereType<Map>()
-              .map((e) => FieldValidationError.fromJson(Map<String, dynamic>.from(e)))
+              .map(
+                (e) => FieldValidationError.fromJson(safeMap(e)),
+              )
               .toList()
           : const <FieldValidationError>[];
       throw ApiException(
@@ -89,8 +87,16 @@ class ApiResponseParser {
   ) {
     final map = asMap(body);
     ensureSuccess(map);
-    final data = map.containsKey('data') ? map['data'] : map;
-    return mapper(data);
+    if (map.containsKey('data')) {
+      final data = map['data'];
+      if (data == null) {
+        throw ApiException(
+          message: safeString(map['message'], 'No data returned from server.'),
+        );
+      }
+      return mapper(data);
+    }
+    return mapper(map);
   }
 
   static PaginatedResponse<T> extractPaginated<T>(
@@ -103,15 +109,15 @@ class ApiResponseParser {
     final items = rawData is List
         ? rawData
             .whereType<Map>()
-            .map((e) => itemMapper(Map<String, dynamic>.from(e)))
+            .map((e) => itemMapper(safeMap(e)))
             .toList()
         : <T>[];
-    final rawMeta = map['meta'];
+    final rawMeta = map['pagination'] ?? map['meta'];
     final meta = rawMeta is Map
-        ? PaginationMeta.fromJson(Map<String, dynamic>.from(rawMeta))
+        ? PaginationMeta.fromJson(safeMap(rawMeta))
         : PaginationMeta(
             page: 1,
-            limit: items.length,
+            limit: items.isEmpty ? 20 : items.length,
             total: items.length,
             totalPages: items.isEmpty ? 0 : 1,
           );

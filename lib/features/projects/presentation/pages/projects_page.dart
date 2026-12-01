@@ -32,9 +32,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
     if (bloc.state.status == ProjectsLoadStatus.initial) {
       bloc.add(const ProjectsRequested());
     }
-    context
-        .read<NotificationsBloc>()
-        .add(const NotificationUnreadCountRequested());
+    final userId = context.read<AuthBloc>().currentUser?.id ?? '';
+    if (userId.isNotEmpty) {
+      context
+          .read<NotificationsBloc>()
+          .add(NotificationUnreadCountRequested(recipientId: userId));
+    }
     _scrollController.addListener(_onScroll);
   }
 

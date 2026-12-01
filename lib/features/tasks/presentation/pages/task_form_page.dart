@@ -8,6 +8,7 @@ import 'package:taskflow_mobile/core/utils/validators.dart';
 import 'package:taskflow_mobile/core/widgets/app_button.dart';
 import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
+import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/bloc/task_form_bloc.dart';
 
 class TaskFormPage extends StatefulWidget {
@@ -86,12 +87,15 @@ class _TaskFormPageState extends State<TaskFormPage> {
         .toSet()
         .toList();
 
+    final createdBy = context.read<AuthBloc>().currentUser?.id ?? '';
+
     context.read<TaskFormBloc>().add(
           TaskFormSubmitted(
             taskId: widget.taskId,
             title: _titleController.text.trim(),
             description: _descriptionController.text.trim(),
             projectId: _selectedProjectId!,
+            createdBy: createdBy,
             assignedTo: _selectedAssigneeId,
             priority: _priority,
             status: _status,
@@ -166,12 +170,12 @@ class _TaskFormPageState extends State<TaskFormPage> {
           }
 
           final isSubmitting = state.status == TaskFormStatus.submitting;
-          // Ensure selected assignee still exists in current project's members
-          final validMemberIds = state.members.map((m) => m.user.id).toSet();
-          final effectiveAssignee =
-              validMemberIds.contains(_selectedAssigneeId)
-                  ? _selectedAssigneeId
-                  : null;
+          // Ensure selected assignee still exists in current project's assignable users
+          final validUserIds =
+              state.assignableUsers.map((u) => u.id).toSet();
+          final effectiveAssignee = validUserIds.contains(_selectedAssigneeId)
+              ? _selectedAssigneeId
+              : null;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
@@ -229,10 +233,10 @@ class _TaskFormPageState extends State<TaskFormPage> {
                         value: null,
                         child: Text('Unassigned'),
                       ),
-                      ...state.members.map(
-                        (m) => DropdownMenuItem(
-                          value: m.user.id,
-                          child: Text(m.user.name),
+                      ...state.assignableUsers.map(
+                        (u) => DropdownMenuItem(
+                          value: u.id,
+                          child: Text(u.name),
                         ),
                       ),
                     ],

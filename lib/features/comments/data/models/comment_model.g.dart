@@ -22,8 +22,18 @@ Map<String, dynamic> _$CommentModelToJson(CommentModel instance) =>
 
 CreateCommentRequest _$CreateCommentRequestFromJson(
   Map<String, dynamic> json,
-) => CreateCommentRequest(message: json['message'] as String);
+) => CreateCommentRequest(
+  task: json['task'] as String,
+  user: json['user'] as String,
+  message: json['message'] as String,
+  isEdited: json['isEdited'] as bool? ?? false,
+);
 
 Map<String, dynamic> _$CreateCommentRequestToJson(
   CreateCommentRequest instance,
-) => <String, dynamic>{'message': instance.message};
+) => <String, dynamic>{
+  'task': instance.task,
+  'user': instance.user,
+  'message': instance.message,
+  'isEdited': instance.isEdited,
+};

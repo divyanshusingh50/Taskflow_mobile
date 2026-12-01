@@ -52,8 +52,13 @@ ProjectCreateRequest _$ProjectCreateRequestFromJson(
   Map<String, dynamic> json,
 ) => ProjectCreateRequest(
   name: json['name'] as String,
-  description: json['description'] as String?,
+  description: json['description'] as String,
+  owner: json['owner'] as String,
+  members: (json['members'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
   color: json['color'] as String?,
+  status: const ProjectStatusConverter().fromJson(json['status']),
 );
 
 Map<String, dynamic> _$ProjectCreateRequestToJson(
@@ -61,15 +66,27 @@ Map<String, dynamic> _$ProjectCreateRequestToJson(
 ) => <String, dynamic>{
   'name': instance.name,
   'description': instance.description,
+  'owner': instance.owner,
+  'members': instance.members,
   'color': instance.color,
+  'status': _$JsonConverterToJson<dynamic, ProjectStatus>(
+    instance.status,
+    const ProjectStatusConverter().toJson,
+  ),
 };
+
+Json? _$JsonConverterToJson<Json, Value>(
+  Value? value,
+  Json? Function(Value value) toJson,
+) => value == null ? null : toJson(value);
 
 ProjectUpdateRequest _$ProjectUpdateRequestFromJson(
   Map<String, dynamic> json,
 ) => ProjectUpdateRequest(
-  name: json['name'] as String,
+  name: json['name'] as String?,
   description: json['description'] as String?,
   color: json['color'] as String?,
+  status: const ProjectStatusConverter().fromJson(json['status']),
 );
 
 Map<String, dynamic> _$ProjectUpdateRequestToJson(
@@ -78,18 +95,16 @@ Map<String, dynamic> _$ProjectUpdateRequestToJson(
   'name': instance.name,
   'description': instance.description,
   'color': instance.color,
+  'status': _$JsonConverterToJson<dynamic, ProjectStatus>(
+    instance.status,
+    const ProjectStatusConverter().toJson,
+  ),
 };
 
 AddProjectMemberRequest _$AddProjectMemberRequestFromJson(
   Map<String, dynamic> json,
-) => AddProjectMemberRequest(
-  userId: json['userId'] as String,
-  role: const ProjectMemberRoleConverter().fromJson(json['role']),
-);
+) => AddProjectMemberRequest(userId: json['userId'] as String);
 
 Map<String, dynamic> _$AddProjectMemberRequestToJson(
   AddProjectMemberRequest instance,
-) => <String, dynamic>{
-  'userId': instance.userId,
-  'role': const ProjectMemberRoleConverter().toJson(instance.role),
-};
+) => <String, dynamic>{'userId': instance.userId};

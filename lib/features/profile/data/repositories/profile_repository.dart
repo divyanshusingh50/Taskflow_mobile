@@ -1,5 +1,6 @@
 import 'package:taskflow_mobile/core/constants/api_endpoints.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
+import 'package:taskflow_mobile/core/models/json_helpers.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
 import 'package:taskflow_mobile/core/network/dio_client.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
@@ -7,16 +8,22 @@ import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 abstract class ProfileRepository {
   Future<UserModel> getProfile();
   Future<UserModel> updateProfile({
+    required String uid,
     required String name,
     String? profileImage,
   });
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
+  Future<List<UserModel>> getAllUsers({bool forceRefresh = false});
+  Future<UserModel> createUser({
+    required String name,
+    required String email,
+    required String password,
+    String role = 'user',
   });
   Future<List<UserSummaryModel>> searchUsers({
     required String query,
     String? projectId,
+    String? excludeUserId,
+    Set<String> excludeUserIds = const {},
   });
 }
 
@@ -25,14 +32,19 @@ class ProfileRepositoryImpl implements ProfileRepository {
       : _dioClient = dioClient;
 
   final DioClient _dioClient;
+  List<UserModel>? _cachedUsers;
 
   @override
   Future<UserModel> getProfile() async {
     try {
-      final response = await _dioClient.get(ApiEndpoints.userProfile);
+      final response = await _dioClient.get(ApiEndpoints.me);
       return ApiResponseParser.extractData(
         response.data,
-        (data) => UserModel.fromJson(Map<String, dynamic>.from(data as Map)),
+        (data) {
+          final map = safeMap(data);
+          final userMap = map['user'] is Map ? safeMap(map['user']) : map;
+          return UserModel.fromJson(userMap);
+        },
       );
     } catch (e) {
       throw Failure.fromException(e);
@@ -41,41 +53,72 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
   @override
   Future<UserModel> updateProfile({
+    required String uid,
     required String name,
     String? profileImage,
   }) async {
     try {
       final response = await _dioClient.put(
-        ApiEndpoints.userProfile,
+        ApiEndpoints.userById(uid),
         data: {
           'name': name.trim(),
           'profileImage': ?profileImage,
         },
       );
-      return ApiResponseParser.extractData(
+      final updated = ApiResponseParser.extractData(
         response.data,
-        (data) => UserModel.fromJson(Map<String, dynamic>.from(data as Map)),
+        (data) => UserModel.fromJson(safeMap(data)),
       );
+      _cachedUsers = null;
+      return updated;
     } catch (e) {
       throw Failure.fromException(e);
     }
   }
 
   @override
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
+  Future<List<UserModel>> getAllUsers({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedUsers != null) {
+      return _cachedUsers!;
+    }
+    try {
+      final response = await _dioClient.get(ApiEndpoints.users);
+      final users = ApiResponseParser.extractData(
+        response.data,
+        (data) => (data as List)
+            .whereType<Map>()
+            .map((e) => UserModel.fromJson(safeMap(e)))
+            .toList(),
+      );
+      _cachedUsers = users;
+      return users;
+    } catch (e) {
+      throw Failure.fromException(e);
+    }
+  }
+
+  @override
+  Future<UserModel> createUser({
+    required String name,
+    required String email,
+    required String password,
+    String role = 'user',
   }) async {
     try {
-      final response = await _dioClient.patch(
-        ApiEndpoints.changePassword,
+      final response = await _dioClient.post(
+        ApiEndpoints.users,
         data: {
-          'currentPassword': currentPassword,
-          'newPassword': newPassword,
+          'name': name.trim(),
+          'email': email.trim().toLowerCase(),
+          'password': password,
+          'role': role,
         },
       );
-      final map = ApiResponseParser.asMap(response.data);
-      ApiResponseParser.ensureSuccess(map);
+      _cachedUsers = null;
+      return ApiResponseParser.extractData(
+        response.data,
+        (data) => UserModel.fromJson(safeMap(data)),
+      );
     } catch (e) {
       throw Failure.fromException(e);
     }
@@ -85,24 +128,21 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<List<UserSummaryModel>> searchUsers({
     required String query,
     String? projectId,
+    String? excludeUserId,
+    Set<String> excludeUserIds = const {},
   }) async {
-    try {
-      final response = await _dioClient.get(
-        ApiEndpoints.searchUsers,
-        queryParameters: {
-          'query': query.trim(),
-          'projectId': ?projectId,
-        },
-      );
-      return ApiResponseParser.extractData(
-        response.data,
-        (data) => (data as List)
-            .whereType<Map>()
-            .map((e) => UserSummaryModel.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-      );
-    } catch (e) {
-      throw Failure.fromException(e);
-    }
+    final users = await getAllUsers(forceRefresh: true);
+    final normalized = query.trim().toLowerCase();
+    return users
+        .where((u) {
+          if (!u.isActive) return false;
+          if (excludeUserId != null && u.id == excludeUserId) return false;
+          if (excludeUserIds.contains(u.id)) return false;
+          if (normalized.isEmpty) return true;
+          return u.name.toLowerCase().contains(normalized) ||
+              u.email.toLowerCase().contains(normalized);
+        })
+        .map((u) => u.toSummary())
+        .toList();
   }
 }

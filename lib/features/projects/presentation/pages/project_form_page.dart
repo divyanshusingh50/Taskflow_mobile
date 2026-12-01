@@ -10,6 +10,7 @@ import 'package:taskflow_mobile/core/utils/validators.dart';
 import 'package:taskflow_mobile/core/widgets/app_button.dart';
 import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
+import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
 import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_bloc.dart';
 
@@ -76,11 +77,13 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final ownerId = context.read<AuthBloc>().currentUser?.id;
     context.read<ProjectsBloc>().add(
           ProjectSaved(
             projectId: widget.projectId,
             name: _nameController.text.trim(),
             description: _descriptionController.text.trim(),
+            ownerId: ownerId,
             color: _selectedColor,
           ),
         );

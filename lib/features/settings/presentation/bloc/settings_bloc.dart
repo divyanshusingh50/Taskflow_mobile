@@ -2,8 +2,9 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
+import 'package:taskflow_mobile/core/models/health_status_model.dart';
+import 'package:taskflow_mobile/core/network/health_repository.dart';
 import 'package:taskflow_mobile/core/storage/preferences_storage.dart';
-import 'package:taskflow_mobile/features/profile/data/repositories/profile_repository.dart';
 
 sealed class SettingsEvent extends Equatable {
   const SettingsEvent();
@@ -25,63 +26,58 @@ class ThemeModeChanged extends SettingsEvent {
   List<Object?> get props => [themeMode];
 }
 
-class PasswordChangeSubmitted extends SettingsEvent {
-  const PasswordChangeSubmitted({
-    required this.currentPassword,
-    required this.newPassword,
-  });
-
-  final String currentPassword;
-  final String newPassword;
-
-  @override
-  List<Object?> get props => [currentPassword, newPassword];
+class ServerHealthRequested extends SettingsEvent {
+  const ServerHealthRequested();
 }
-
-enum SettingsActionStatus { idle, submitting, success, failure }
 
 class SettingsState extends Equatable {
   const SettingsState({
     this.themeMode = ThemeMode.light,
-    this.actionStatus = SettingsActionStatus.idle,
-    this.message,
+    this.healthStatus,
+    this.isCheckingHealth = false,
+    this.healthError,
   });
 
   final ThemeMode themeMode;
-  final SettingsActionStatus actionStatus;
-  final String? message;
+  final HealthStatusModel? healthStatus;
+  final bool isCheckingHealth;
+  final String? healthError;
 
   SettingsState copyWith({
     ThemeMode? themeMode,
-    SettingsActionStatus? actionStatus,
-    String? message,
-    bool clearMessage = false,
+    HealthStatusModel? healthStatus,
+    bool? isCheckingHealth,
+    String? healthError,
+    bool clearHealthError = false,
   }) {
     return SettingsState(
       themeMode: themeMode ?? this.themeMode,
-      actionStatus: actionStatus ?? this.actionStatus,
-      message: clearMessage ? null : (message ?? this.message),
+      healthStatus: healthStatus ?? this.healthStatus,
+      isCheckingHealth: isCheckingHealth ?? this.isCheckingHealth,
+      healthError:
+          clearHealthError ? null : (healthError ?? this.healthError),
     );
   }
 
   @override
-  List<Object?> get props => [themeMode, actionStatus, message];
+  List<Object?> get props =>
+      [themeMode, healthStatus, isCheckingHealth, healthError];
 }
 
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   SettingsBloc({
     required PreferencesStorage preferencesStorage,
-    required ProfileRepository profileRepository,
+    required HealthRepository healthRepository,
   })  : _preferencesStorage = preferencesStorage,
-        _profileRepository = profileRepository,
+        _healthRepository = healthRepository,
         super(SettingsState(themeMode: preferencesStorage.getThemeMode())) {
     on<SettingsLoaded>(_onSettingsLoaded);
     on<ThemeModeChanged>(_onThemeModeChanged);
-    on<PasswordChangeSubmitted>(_onPasswordChangeSubmitted);
+    on<ServerHealthRequested>(_onServerHealthRequested);
   }
 
   final PreferencesStorage _preferencesStorage;
-  final ProfileRepository _profileRepository;
+  final HealthRepository _healthRepository;
 
   void _onSettingsLoaded(
     SettingsLoaded event,
@@ -89,8 +85,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) {
     emit(state.copyWith(
       themeMode: _preferencesStorage.getThemeMode(),
-      actionStatus: SettingsActionStatus.idle,
-      clearMessage: true,
+      clearHealthError: true,
     ));
   }
 
@@ -99,39 +94,29 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     Emitter<SettingsState> emit,
   ) async {
     await _preferencesStorage.setThemeMode(event.themeMode);
-    emit(state.copyWith(
-      themeMode: event.themeMode,
-      actionStatus: SettingsActionStatus.idle,
-      clearMessage: true,
-    ));
+    emit(state.copyWith(themeMode: event.themeMode));
   }
 
-  Future<void> _onPasswordChangeSubmitted(
-    PasswordChangeSubmitted event,
+  Future<void> _onServerHealthRequested(
+    ServerHealthRequested event,
     Emitter<SettingsState> emit,
   ) async {
-    emit(state.copyWith(
-      actionStatus: SettingsActionStatus.submitting,
-      clearMessage: true,
-    ));
+    emit(state.copyWith(isCheckingHealth: true, clearHealthError: true));
     try {
-      await _profileRepository.changePassword(
-        currentPassword: event.currentPassword,
-        newPassword: event.newPassword,
-      );
+      final status = await _healthRepository.checkHealth();
       emit(state.copyWith(
-        actionStatus: SettingsActionStatus.success,
-        message: 'Password updated successfully.',
+        healthStatus: status,
+        isCheckingHealth: false,
       ));
     } on Failure catch (f) {
       emit(state.copyWith(
-        actionStatus: SettingsActionStatus.failure,
-        message: f.message,
+        isCheckingHealth: false,
+        healthError: f.message,
       ));
     } catch (e) {
       emit(state.copyWith(
-        actionStatus: SettingsActionStatus.failure,
-        message: Failure.fromException(e).message,
+        isCheckingHealth: false,
+        healthError: Failure.fromException(e).message,
       ));
     }
   }

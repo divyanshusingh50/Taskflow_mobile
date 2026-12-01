@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
-import 'package:taskflow_mobile/core/utils/validators.dart';
-import 'package:taskflow_mobile/core/widgets/app_button.dart';
-import 'package:taskflow_mobile/core/widgets/app_text_field.dart';
+import 'package:taskflow_mobile/core/utils/date_formatter.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_event.dart';
 import 'package:taskflow_mobile/features/settings/presentation/bloc/settings_bloc.dart';
@@ -16,27 +14,10 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final _passwordFormKey = GlobalKey<FormState>();
-  final _currentPasswordController = TextEditingController();
-  final _newPasswordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-
   @override
-  void dispose() {
-    _currentPasswordController.dispose();
-    _newPasswordController.dispose();
-    _confirmPasswordController.dispose();
-    super.dispose();
-  }
-
-  void _changePassword() {
-    if (!(_passwordFormKey.currentState?.validate() ?? false)) return;
-    context.read<SettingsBloc>().add(
-          PasswordChangeSubmitted(
-            currentPassword: _currentPasswordController.text,
-            newPassword: _newPasswordController.text,
-          ),
-        );
+  void initState() {
+    super.initState();
+    context.read<SettingsBloc>().add(const ServerHealthRequested());
   }
 
   Future<void> _confirmLogout() async {
@@ -66,29 +47,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: BlocConsumer<SettingsBloc, SettingsState>(
-        listener: (context, state) {
-          if (state.actionStatus == SettingsActionStatus.success &&
-              state.message != null) {
-            _currentPasswordController.clear();
-            _newPasswordController.clear();
-            _confirmPasswordController.clear();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.message!)),
-            );
-          } else if (state.actionStatus == SettingsActionStatus.failure &&
-              state.message != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message!),
-                backgroundColor: AppColors.error,
-              ),
-            );
-          }
-        },
+      body: BlocBuilder<SettingsBloc, SettingsState>(
         builder: (context, state) {
-          final isSubmitting =
-              state.actionStatus == SettingsActionStatus.submitting;
+          final health = state.healthStatus;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -139,7 +100,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 20),
               Text(
-                'ACCOUNT',
+                'SERVER STATUS',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.6,
@@ -147,55 +108,40 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 8),
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Form(
-                    key: _passwordFormKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Change password',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: _currentPasswordController,
-                          label: 'Current password',
-                          obscureText: true,
-                          validator: (v) => Validators.requiredField(
-                            v,
-                            label: 'Current password',
-                          ),
-                          enabled: !isSubmitting,
-                        ),
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: _newPasswordController,
-                          label: 'New password',
-                          obscureText: true,
-                          validator: Validators.password,
-                          enabled: !isSubmitting,
-                        ),
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: _confirmPasswordController,
-                          label: 'Confirm new password',
-                          obscureText: true,
-                          validator: (v) => Validators.confirmPassword(
-                            v,
-                            _newPasswordController.text,
-                          ),
-                          enabled: !isSubmitting,
-                        ),
-                        const SizedBox(height: 16),
-                        PrimaryButton(
-                          label: 'Update password',
-                          isLoading: isSubmitting,
-                          onPressed: _changePassword,
-                        ),
-                      ],
-                    ),
+                child: ListTile(
+                  leading: Icon(
+                    state.isCheckingHealth
+                        ? Icons.sync
+                        : (health?.status == true
+                            ? Icons.cloud_done_outlined
+                            : Icons.cloud_off_outlined),
+                    color: state.isCheckingHealth
+                        ? AppColors.primary
+                        : (health?.status == true
+                            ? AppColors.success
+                            : AppColors.error),
+                  ),
+                  title: Text(
+                    state.isCheckingHealth
+                        ? 'Checking server health...'
+                        : (health != null
+                            ? health.message
+                            : 'Server unreachable'),
+                  ),
+                  subtitle: Text(
+                    state.healthError ??
+                        (health != null
+                            ? 'Checked ${DateFormatter.formatTime(health.checkedAt)}'
+                            : 'Tap refresh to test /health'),
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Check health',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: state.isCheckingHealth
+                        ? null
+                        : () => context
+                            .read<SettingsBloc>()
+                            .add(const ServerHealthRequested()),
                   ),
                 ),
               ),

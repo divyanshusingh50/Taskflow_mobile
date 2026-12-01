@@ -18,17 +18,22 @@ class ActivityRequested extends ActivityEvent {
   const ActivityRequested({
     this.projectId,
     this.taskId,
+    this.userId,
     this.action,
+    this.entityType,
     this.refresh = false,
   });
 
   final String? projectId;
   final String? taskId;
+  final String? userId;
   final ActivityAction? action;
+  final ActivityEntityType? entityType;
   final bool refresh;
 
   @override
-  List<Object?> get props => [projectId, taskId, action, refresh];
+  List<Object?> get props =>
+      [projectId, taskId, userId, action, entityType, refresh];
 }
 
 class ActivityNextPageRequested extends ActivityEvent {
@@ -44,7 +49,9 @@ class ActivityState extends Equatable {
     this.meta,
     this.projectId,
     this.taskId,
+    this.userId,
     this.actionFilter,
+    this.entityTypeFilter,
     this.isLoadingMore = false,
     this.errorMessage,
   });
@@ -54,7 +61,9 @@ class ActivityState extends Equatable {
   final PaginationMeta? meta;
   final String? projectId;
   final String? taskId;
+  final String? userId;
   final ActivityAction? actionFilter;
+  final ActivityEntityType? entityTypeFilter;
   final bool isLoadingMore;
   final String? errorMessage;
 
@@ -66,8 +75,11 @@ class ActivityState extends Equatable {
     PaginationMeta? meta,
     String? projectId,
     String? taskId,
+    String? userId,
     ActivityAction? actionFilter,
     bool clearActionFilter = false,
+    ActivityEntityType? entityTypeFilter,
+    bool clearEntityTypeFilter = false,
     bool? isLoadingMore,
     String? errorMessage,
     bool clearError = false,
@@ -78,8 +90,12 @@ class ActivityState extends Equatable {
       meta: meta ?? this.meta,
       projectId: projectId ?? this.projectId,
       taskId: taskId ?? this.taskId,
+      userId: userId ?? this.userId,
       actionFilter:
           clearActionFilter ? null : (actionFilter ?? this.actionFilter),
+      entityTypeFilter: clearEntityTypeFilter
+          ? null
+          : (entityTypeFilter ?? this.entityTypeFilter),
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -92,7 +108,9 @@ class ActivityState extends Equatable {
         meta,
         projectId,
         taskId,
+        userId,
         actionFilter,
+        entityTypeFilter,
         isLoadingMore,
         errorMessage,
       ];
@@ -117,8 +135,11 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
         status: ActivityLoadStatus.loading,
         projectId: event.projectId,
         taskId: event.taskId,
+        userId: event.userId,
         actionFilter: event.action,
         clearActionFilter: event.action == null,
+        entityTypeFilter: event.entityType,
+        clearEntityTypeFilter: event.entityType == null,
         clearError: true,
       ));
     }
@@ -128,7 +149,9 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
         limit: AppConstants.defaultPageSize,
         projectId: event.projectId ?? state.projectId,
         taskId: event.taskId ?? state.taskId,
+        userId: event.userId ?? state.userId,
         action: event.action,
+        entityType: event.entityType,
       );
       emit(state.copyWith(
         status: result.items.isEmpty
@@ -162,7 +185,9 @@ class ActivityBloc extends Bloc<ActivityEvent, ActivityState> {
         limit: AppConstants.defaultPageSize,
         projectId: state.projectId,
         taskId: state.taskId,
+        userId: state.userId,
         action: state.actionFilter,
+        entityType: state.entityTypeFilter,
       );
       emit(state.copyWith(
         status: ActivityLoadStatus.loaded,

@@ -20,7 +20,6 @@ class ProjectMemberModel extends Equatable {
   final DateTime? joinedAt;
 
   factory ProjectMemberModel.fromJson(Map<String, dynamic> json) {
-    // Supports both `{ user, role, joinedAt }` and direct `UserSummary` objects.
     if (json.containsKey('user')) {
       return ProjectMemberModel(
         user: UserSummaryModel.fromDynamic(json['user']),
@@ -37,7 +36,6 @@ class ProjectMemberModel extends Equatable {
     );
   }
 
-  /// Handles `string | UserSummary | { user, role, joinedAt } | null`.
   static ProjectMemberModel? fromDynamic(dynamic value) {
     if (value == null) return null;
     if (value is String) {
@@ -117,6 +115,29 @@ class ProjectModel extends Equatable {
     return 0.0;
   }
 
+  ProjectModel copyWith({
+    UserSummaryModel? owner,
+    List<ProjectMemberModel>? members,
+    int? taskCount,
+    int? completedTaskCount,
+    double? progress,
+  }) {
+    return ProjectModel(
+      id: id,
+      name: name,
+      description: description,
+      owner: owner ?? this.owner,
+      members: members ?? this.members,
+      color: color,
+      status: status,
+      taskCount: taskCount ?? this.taskCount,
+      completedTaskCount: completedTaskCount ?? this.completedTaskCount,
+      progress: progress ?? this.progress,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   ProjectSummaryModel toSummary() => ProjectSummaryModel(
         id: id,
         name: name,
@@ -189,7 +210,6 @@ class ProjectSummaryModel extends Equatable {
     );
   }
 
-  /// Handles `string | ProjectSummary | null` from Mongoose responses.
   factory ProjectSummaryModel.fromDynamic(dynamic value) {
     if (value is String) {
       return ProjectSummaryModel(
@@ -215,16 +235,23 @@ class ProjectSummaryModel extends Equatable {
 }
 
 @JsonSerializable()
+@ProjectStatusConverter()
 class ProjectCreateRequest {
   const ProjectCreateRequest({
     required this.name,
-    this.description,
+    required this.description,
+    required this.owner,
+    this.members,
     this.color,
+    this.status,
   });
 
   final String name;
-  final String? description;
+  final String description;
+  final String owner;
+  final List<String>? members;
   final String? color;
+  final ProjectStatus? status;
 
   factory ProjectCreateRequest.fromJson(Map<String, dynamic> json) =>
       _$ProjectCreateRequestFromJson(json);
@@ -233,16 +260,19 @@ class ProjectCreateRequest {
 }
 
 @JsonSerializable()
+@ProjectStatusConverter()
 class ProjectUpdateRequest {
   const ProjectUpdateRequest({
-    required this.name,
+    this.name,
     this.description,
     this.color,
+    this.status,
   });
 
-  final String name;
+  final String? name;
   final String? description;
   final String? color;
+  final ProjectStatus? status;
 
   factory ProjectUpdateRequest.fromJson(Map<String, dynamic> json) =>
       _$ProjectUpdateRequestFromJson(json);
@@ -251,15 +281,12 @@ class ProjectUpdateRequest {
 }
 
 @JsonSerializable()
-@ProjectMemberRoleConverter()
 class AddProjectMemberRequest {
   const AddProjectMemberRequest({
     required this.userId,
-    required this.role,
   });
 
   final String userId;
-  final ProjectMemberRole role;
 
   factory AddProjectMemberRequest.fromJson(Map<String, dynamic> json) =>
       _$AddProjectMemberRequestFromJson(json);

@@ -31,7 +31,6 @@ class TaskRefModel extends Equatable {
     );
   }
 
-  /// Handles `string | TaskRef | null`.
   static TaskRefModel? fromDynamic(dynamic value) {
     if (value == null) return null;
     if (value is String) {
@@ -93,6 +92,8 @@ class TaskModel extends Equatable {
       dueDate!.toLocal().isBefore(DateTime.now());
 
   TaskModel copyWith({
+    ProjectSummaryModel? project,
+    UserSummaryModel? createdBy,
     TaskStatus? status,
     UserSummaryModel? assignedTo,
     bool clearAssignedTo = false,
@@ -102,8 +103,8 @@ class TaskModel extends Equatable {
       id: id,
       title: title,
       description: description,
-      project: project,
-      createdBy: createdBy,
+      project: project ?? this.project,
+      createdBy: createdBy ?? this.createdBy,
       assignedTo: clearAssignedTo ? null : (assignedTo ?? this.assignedTo),
       status: status ?? this.status,
       priority: priority,
@@ -168,8 +169,9 @@ class TaskModel extends Equatable {
 class TaskCreateRequest {
   const TaskCreateRequest({
     required this.title,
-    this.description,
+    required this.description,
     required this.projectId,
+    required this.createdBy,
     this.assignedTo,
     this.priority = TaskPriority.medium,
     this.status = TaskStatus.todo,
@@ -178,9 +180,10 @@ class TaskCreateRequest {
   });
 
   final String title;
-  final String? description;
+  final String description;
   @JsonKey(name: 'project')
   final String projectId;
+  final String createdBy;
   final String? assignedTo;
   final TaskPriority priority;
   final TaskStatus status;
@@ -198,22 +201,22 @@ class TaskCreateRequest {
 @TaskStatusConverter()
 class TaskUpdateRequest {
   const TaskUpdateRequest({
-    required this.title,
+    this.title,
     this.description,
     this.assignedTo,
-    this.priority = TaskPriority.medium,
-    this.status = TaskStatus.todo,
+    this.priority,
+    this.status,
     this.dueDate,
-    this.tags = const [],
+    this.tags,
   });
 
-  final String title;
+  final String? title;
   final String? description;
   final String? assignedTo;
-  final TaskPriority priority;
-  final TaskStatus status;
+  final TaskPriority? priority;
+  final TaskStatus? status;
   final DateTime? dueDate;
-  final List<String> tags;
+  final List<String>? tags;
 
   factory TaskUpdateRequest.fromJson(Map<String, dynamic> json) =>
       _$TaskUpdateRequestFromJson(json);
