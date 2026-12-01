@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
@@ -9,6 +10,7 @@ import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/auth/data/repositories/auth_repository.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/login_page.dart';
+import 'package:taskflow_mobile/features/auth/presentation/pages/register_page.dart';
 import 'package:taskflow_mobile/features/dashboard/data/models/dashboard_models.dart';
 import 'package:taskflow_mobile/features/dashboard/presentation/widgets/dashboard_charts.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
@@ -161,5 +163,73 @@ void main() {
     );
     expect(find.text('To do (3)'), findsOneWidget);
     expect(find.text('Completed (5)'), findsOneWidget);
+  });
+
+  testWidgets('RegisterPage defaults role to user and submits selected admin role',
+      (tester) async {
+    final mockRepo = MockAuthRepository();
+    registerFallbackValue(
+      const RegisterRequestModel(
+        name: 'Test',
+        email: 't@e.com',
+        password: 'Password123',
+      ),
+    );
+    when(() => mockRepo.register(any())).thenAnswer((_) async => null);
+
+    final router = GoRouter(
+      initialLocation: '/register',
+      routes: [
+        GoRoute(
+          path: '/register',
+          builder: (_, _) => BlocProvider(
+            create: (_) => AuthBloc(authRepository: mockRepo),
+            child: const RegisterPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/login',
+          builder: (_, _) => const Scaffold(body: Text('Login')),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+    expect(find.text('User'), findsOneWidget);
+    expect(find.text('Admin'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Full name'),
+      'Alex Morgan',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'alex@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'Password123',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Confirm password'),
+      'Password123',
+    );
+
+    final adminOption = find.text('Admin');
+    await tester.ensureVisible(adminOption);
+    await tester.tap(adminOption);
+    await tester.pump();
+
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Create account');
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
+    await tester.pump();
+
+    final captured =
+        verify(() => mockRepo.register(captureAny())).captured.single
+            as RegisterRequestModel;
+    expect(captured.role, UserRole.admin);
+    expect(captured.toJson()['role'], 'admin');
   });
 }

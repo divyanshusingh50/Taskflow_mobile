@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:taskflow_mobile/app/route_paths.dart';
+import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/validators.dart';
 import 'package:taskflow_mobile/core/widgets/app_button.dart';
@@ -26,6 +27,7 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _acceptedTerms = true;
+  UserRole _selectedRole = UserRole.user;
 
   @override
   void dispose() {
@@ -61,6 +63,7 @@ class _RegisterPageState extends State<RegisterPage> {
             name: _nameController.text.trim(),
             email: _emailController.text.trim(),
             password: _passwordController.text,
+            role: _selectedRole,
           ),
         );
   }
@@ -221,6 +224,63 @@ class _RegisterPageState extends State<RegisterPage> {
                             _passwordController.text,
                           ),
                           enabled: !isSubmitting,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Role',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 8),
+                        RadioGroup<UserRole>(
+                          groupValue: _selectedRole,
+                          onChanged: isSubmitting
+                              ? (_) {}
+                              : (value) {
+                                  if (value != null) {
+                                    setState(() => _selectedRole = value);
+                                  }
+                                },
+                          child: Card(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: isSubmitting
+                                        ? null
+                                        : () => setState(
+                                              () =>
+                                                  _selectedRole = UserRole.user,
+                                            ),
+                                    child: const Row(
+                                      children: [
+                                        Radio<UserRole>(value: UserRole.user),
+                                        Text('User'),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: isSubmitting
+                                        ? null
+                                        : () => setState(
+                                              () => _selectedRole =
+                                                  UserRole.admin,
+                                            ),
+                                    child: const Row(
+                                      children: [
+                                        Radio<UserRole>(value: UserRole.admin),
+                                        Text('Admin'),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         CheckboxListTile(

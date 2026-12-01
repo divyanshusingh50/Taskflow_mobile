@@ -87,6 +87,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           name: event.name.trim(),
           email: event.email.trim().toLowerCase(),
           password: event.password,
+          role: event.role,
         ),
       );
       if (auth != null) {
