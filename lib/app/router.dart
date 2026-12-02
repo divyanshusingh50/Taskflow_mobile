@@ -255,6 +255,7 @@ class _MainShellScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       body: navigationShell,
       bottomNavigationBar: BlocBuilder<NotificationsBloc, NotificationsState>(
         buildWhen: (prev, curr) => prev.unreadCount != curr.unreadCount,

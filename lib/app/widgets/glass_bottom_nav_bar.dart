@@ -34,19 +34,24 @@ class GlassBottomNavBar extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final glassFill = isDark
-        ? AppColors.cardDark.withValues(alpha: 0.84)
-        : Colors.white.withValues(alpha: 0.84);
+    final glassGradientColors = isDark
+        ? [
+            AppColors.cardDark.withValues(alpha: 0.74),
+            AppColors.surfaceDark.withValues(alpha: 0.62),
+          ]
+        : [
+            Colors.white.withValues(alpha: 0.78),
+            AppColors.bg.withValues(alpha: 0.64),
+          ];
     final glassBorder = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : AppColors.peachPopBorder.withValues(alpha: 0.75);
-    final activeBg = isDark
-        ? AppColors.peachPop.withValues(alpha: 0.20)
-        : AppColors.peachPopLight;
-    final activeColor =
-        isDark ? AppColors.peachPopBright : AppColors.peachPop;
-    final inactiveColor =
-        isDark ? AppColors.muted : AppColors.peachPopMuted;
+        ? Colors.white.withValues(alpha: 0.14)
+        : AppColors.border.withValues(alpha: 0.90);
+    const activeBg = AppColors.primary;
+    final activeBorder = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : AppColors.dark.withValues(alpha: 0.08);
+    const activeColor = AppColors.bg;
+    final inactiveColor = isDark ? AppColors.muted : AppColors.secondary;
 
     return SafeArea(
       top: false,
@@ -68,27 +73,31 @@ class GlassBottomNavBar extends StatelessWidget {
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.dark.withValues(
-                      alpha: isDark ? 0.30 : 0.08,
+                      alpha: isDark ? 0.34 : 0.10,
                     ),
-                    blurRadius: 18,
+                    blurRadius: 22,
                     spreadRadius: 0,
-                    offset: const Offset(0, 6),
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: glassFill,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: glassGradientColors,
+                      ),
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: glassBorder, width: 1),
+                      border: Border.all(color: glassBorder, width: 1.1),
                     ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: isCompact ? 6 : 10,
+                        horizontal: isCompact ? 6 : 8,
                         vertical: 6,
                       ),
                       child: Row(
@@ -96,11 +105,17 @@ class GlassBottomNavBar extends StatelessWidget {
                           final item = items[index];
                           final selected = index == selectedIndex;
                           final color = selected ? activeColor : inactiveColor;
+                          final badgeBg = selected
+                              ? AppColors.bg
+                              : (isDark ? AppColors.bg : AppColors.dark);
+                          final badgeFg = selected
+                              ? AppColors.dark
+                              : (isDark ? AppColors.dark : AppColors.bg);
                           final iconWidget = Badge.count(
                             isLabelVisible: item.badgeCount > 0,
                             count: item.badgeCount,
-                            backgroundColor: AppColors.peachPop,
-                            textColor: Colors.white,
+                            backgroundColor: badgeBg,
+                            textColor: badgeFg,
                             child: Icon(
                               selected ? item.selectedIcon : item.icon,
                               color: color,
@@ -131,6 +146,12 @@ class GlassBottomNavBar extends StatelessWidget {
                                           ? activeBg
                                           : Colors.transparent,
                                       borderRadius: BorderRadius.circular(999),
+                                      border: selected
+                                          ? Border.all(
+                                              color: activeBorder,
+                                              width: 0.8,
+                                            )
+                                          : null,
                                     ),
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,

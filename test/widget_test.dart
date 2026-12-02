@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:taskflow_mobile/app/dependency_injection.dart';
+import 'package:taskflow_mobile/app/router.dart';
 import 'package:taskflow_mobile/app/widgets/glass_bottom_nav_bar.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
@@ -30,6 +32,10 @@ import 'package:taskflow_mobile/features/dashboard/presentation/widgets/dashboar
 import 'package:taskflow_mobile/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:taskflow_mobile/features/notifications/presentation/bloc/notifications_bloc.dart';
 import 'package:taskflow_mobile/features/organisations/data/models/organisation_model.dart';
+import 'package:taskflow_mobile/features/organisations/data/repositories/organisation_repository.dart';
+import 'package:taskflow_mobile/features/profile/data/repositories/profile_repository.dart';
+import 'package:taskflow_mobile/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:taskflow_mobile/features/profile/presentation/pages/profile_page.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
 import 'package:taskflow_mobile/features/projects/presentation/bloc/project_details_bloc.dart';
@@ -55,6 +61,11 @@ class MockCommentsRepository extends Mock implements CommentsRepository {}
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
+
+class MockOrganisationRepository extends Mock
+    implements OrganisationRepository {}
+
+class MockProfileRepository extends Mock implements ProfileRepository {}
 
 void main() {
   testWidgets('ErrorStateView renders message and triggers retry', (tester) async {
@@ -608,7 +619,7 @@ void main() {
     expect(find.text('+3'), findsOneWidget);
   });
 
-  testWidgets('GlassBottomNavBar renders pill frosted bar with Peach Pop active state',
+  testWidgets('GlassBottomNavBar renders pill frosted bar with applied Slate theme',
       (tester) async {
     var tappedIndex = -1;
     await tester.pumpWidget(
@@ -653,9 +664,234 @@ void main() {
     expect(find.text('Profile'), findsOneWidget);
 
     final activeLabel = tester.widget<Text>(find.text('My Tasks'));
-    expect(activeLabel.style?.color, AppColors.peachPop);
+    expect(activeLabel.style?.color, AppColors.bg);
+
+    final inactiveLabel = tester.widget<Text>(find.text('Projects'));
+    expect(inactiveLabel.style?.color, AppColors.secondary);
 
     await tester.tap(find.text('Profile'));
     expect(tappedIndex, 3);
+  });
+
+  testWidgets(
+      'ProfilePage organisation sheet keeps TextEditingControllers alive until exit animation finishes',
+      (tester) async {
+    registerFallbackValue(
+      const OrganisationUpdateRequest(
+        name: 'Acme',
+        description: '',
+        location: LocationModel(city: 'City', state: 'State', country: 'US'),
+        workType: WorkType.itSoftware,
+        industry: 'IT',
+      ),
+    );
+    final authRepo = MockAuthRepository();
+    final orgRepo = MockOrganisationRepository();
+    final profileRepo = MockProfileRepository();
+    addTearDown(() async => sl.reset());
+
+    const org = OrganisationModel(
+      id: 'org1',
+      name: 'Acme Org',
+      description: 'Desc',
+      location: LocationModel(city: 'NYC', state: 'NY', country: 'US'),
+      workType: WorkType.itSoftware,
+      industry: 'Tech',
+    );
+    final user = UserModel(
+      id: 'u1',
+      name: 'Alex Admin',
+      email: 'alex@acme.com',
+      role: UserRole.orgAdmin,
+      organisationId: 'org1',
+      organisation: const OrganisationSummaryModel(id: 'org1', name: 'Acme Org'),
+      createdAt: DateTime.utc(2026, 12, 1),
+    );
+
+    when(() => authRepo.hasToken()).thenAnswer((_) async => true);
+    when(() => authRepo.getCurrentUser()).thenAnswer((_) async => user);
+    when(() => profileRepo.getProfile()).thenAnswer((_) async => user);
+    when(() => orgRepo.getOrganisationById('org1')).thenAnswer((_) async => org);
+    when(() => orgRepo.updateOrganisation('org1', any()))
+        .thenAnswer((_) async => org);
+
+    await sl.reset();
+    sl.registerSingleton<OrganisationRepository>(orgRepo);
+    sl.registerSingleton<ProfileRepository>(profileRepo);
+
+    final authBloc = AuthBloc(authRepository: authRepo)..add(const AppStarted());
+    addTearDown(authBloc.close);
+    await tester.pump();
+    await tester.pump();
+
+    final viewInsetsNotifier = ValueNotifier<double>(0);
+    addTearDown(viewInsetsNotifier.dispose);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider<ProfileBloc>(
+            create: (_) => ProfileBloc(profileRepository: profileRepo),
+          ),
+        ],
+        child: ValueListenableBuilder<double>(
+          valueListenable: viewInsetsNotifier,
+          builder: (context, bottomInset, child) {
+            return MediaQuery(
+              data: MediaQueryData(
+                size: const Size(400, 800),
+                viewInsets: EdgeInsets.only(bottom: bottomInset),
+              ),
+              child: child!,
+            );
+          },
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const ProfilePage(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Acme Org'));
+    await tester.pumpAndSettle();
+
+    viewInsetsNotifier.value = 300;
+    await tester.pump();
+
+    await tester.ensureVisible(find.text('Save Organisation'));
+    await tester.tap(find.text('Save Organisation'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+
+    // Simulate keyboard hiding mid-exit transition
+    viewInsetsNotifier.value = 180;
+    await tester.pump(const Duration(milliseconds: 50));
+    viewInsetsNotifier.value = 0;
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save Organisation'), findsNothing);
+  });
+
+  testWidgets(
+      'AppRouter transitions cleanly from ProfilePage organisation sheet to LoginPage on logout',
+      (tester) async {
+    final authRepo = MockAuthRepository();
+    final orgRepo = MockOrganisationRepository();
+    final profileRepo = MockProfileRepository();
+    final projectsRepo = MockProjectsRepository();
+    final notifRepo = MockNotificationsRepository();
+    addTearDown(() async => sl.reset());
+
+    const org = OrganisationModel(
+      id: 'org1',
+      name: 'Acme Org',
+      description: 'Desc',
+      location: LocationModel(city: 'NYC', state: 'NY', country: 'US'),
+      workType: WorkType.itSoftware,
+      industry: 'Tech',
+    );
+    final user = UserModel(
+      id: 'u1',
+      name: 'Alex Admin',
+      email: 'alex@acme.com',
+      role: UserRole.orgAdmin,
+      organisationId: 'org1',
+      organisation: const OrganisationSummaryModel(id: 'org1', name: 'Acme Org'),
+      createdAt: DateTime.utc(2026, 12, 1),
+    );
+
+    when(() => authRepo.hasToken()).thenAnswer((_) async => true);
+    when(() => authRepo.getCurrentUser()).thenAnswer((_) async => user);
+    when(() => authRepo.logout()).thenAnswer((_) async {});
+    when(() => profileRepo.getProfile()).thenAnswer((_) async => user);
+    when(() => orgRepo.getOrganisationById('org1')).thenAnswer((_) async => org);
+    when(
+      () => projectsRepo.getProjects(
+        page: any(named: 'page'),
+        limit: any(named: 'limit'),
+        search: any(named: 'search'),
+        status: any(named: 'status'),
+        sort: any(named: 'sort'),
+      ),
+    ).thenAnswer(
+      (_) async => PaginatedResponse<ProjectModel>(
+        items: const [],
+        meta: PaginationMeta.empty(),
+      ),
+    );
+    when(() => notifRepo.getUnreadCount()).thenAnswer((_) async => 0);
+
+    await sl.reset();
+    sl.registerSingleton<AuthRepository>(authRepo);
+    sl.registerSingleton<OrganisationRepository>(orgRepo);
+    sl.registerSingleton<ProfileRepository>(profileRepo);
+
+    final authBloc = AuthBloc(
+      authRepository: authRepo,
+      organisationRepository: orgRepo,
+      profileRepository: profileRepo,
+    )..add(const AppStarted());
+    sl.registerSingleton<AuthBloc>(authBloc);
+    sl.registerFactory<ProfileBloc>(
+      () => ProfileBloc(profileRepository: profileRepo),
+    );
+    final projectsBloc = ProjectsBloc(projectsRepository: projectsRepo);
+    final notifBloc = NotificationsBloc(notificationsRepository: notifRepo);
+    addTearDown(authBloc.close);
+    addTearDown(projectsBloc.close);
+    addTearDown(notifBloc.close);
+
+    final router = AppRouter.create(authBloc);
+    addTearDown(router.dispose);
+
+    final viewInsetsNotifier = ValueNotifier<double>(0);
+    addTearDown(viewInsetsNotifier.dispose);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider<ProjectsBloc>.value(value: projectsBloc),
+          BlocProvider<NotificationsBloc>.value(value: notifBloc),
+        ],
+        child: ValueListenableBuilder<double>(
+          valueListenable: viewInsetsNotifier,
+          builder: (context, bottomInset, child) {
+            return MediaQuery(
+              data: MediaQueryData(
+                size: const Size(400, 800),
+                viewInsets: EdgeInsets.only(bottom: bottomInset),
+              ),
+              child: child!,
+            );
+          },
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate to Profile branch via GlassBottomNavBar and open org sheet
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Acme Org'));
+    await tester.pumpAndSettle();
+
+    viewInsetsNotifier.value = 280;
+    await tester.pump();
+
+    // Session expires while sheet is open and keyboard closes during redirect
+    authBloc.add(const SessionExpired());
+    await tester.pump();
+    viewInsetsNotifier.value = 0;
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign in'), findsOneWidget);
   });
 }

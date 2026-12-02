@@ -168,7 +168,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   },
                   child: ListView.builder(
                     controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 108),
                     itemCount: entries.length + (state.isLoadingMore ? 1 : 0),
                     itemBuilder: (context, sectionIndex) {
                       if (sectionIndex >= entries.length) {

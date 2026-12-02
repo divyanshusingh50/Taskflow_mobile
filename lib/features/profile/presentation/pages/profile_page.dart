@@ -165,174 +165,22 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     if (!mounted) return;
 
-    final nameCtrl = TextEditingController(text: org.name);
-    final descCtrl = TextEditingController(text: org.description);
-    final industryCtrl = TextEditingController(text: org.industry);
-    final cityCtrl = TextEditingController(text: org.location.city);
-    final stateCtrl = TextEditingController(text: org.location.state);
-    final countryCtrl = TextEditingController(text: org.location.country);
-    final formKey = GlobalKey<FormState>();
-    var selectedWorkType =
-        org.workType == WorkType.unknown ? WorkType.itSoftware : org.workType;
-    var saving = false;
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (sheetCtx, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        user.isAdmin ? 'Organisation Details (Admin)' : 'Organisation',
-                        style: Theme.of(sheetCtx)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: nameCtrl,
-                        label: 'Name',
-                        enabled: user.isAdmin && !saving,
-                        validator: (v) =>
-                            Validators.requiredField(v, label: 'Name'),
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: descCtrl,
-                        label: 'Description',
-                        maxLines: 2,
-                        enabled: user.isAdmin && !saving,
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<WorkType>(
-                        initialValue: selectedWorkType,
-                        decoration:
-                            const InputDecoration(labelText: 'Work Type'),
-                        items: WorkType.values
-                            .where((w) => w != WorkType.unknown)
-                            .map(
-                              (w) => DropdownMenuItem(
-                                value: w,
-                                child: Text(w.label),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: user.isAdmin && !saving
-                            ? (v) {
-                                if (v != null) {
-                                  setSheetState(() => selectedWorkType = v);
-                                }
-                              }
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: industryCtrl,
-                        label: 'Industry',
-                        enabled: user.isAdmin && !saving,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppTextField(
-                              controller: cityCtrl,
-                              label: 'City',
-                              enabled: user.isAdmin && !saving,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AppTextField(
-                              controller: stateCtrl,
-                              label: 'State',
-                              enabled: user.isAdmin && !saving,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: countryCtrl,
-                        label: 'Country',
-                        enabled: user.isAdmin && !saving,
-                      ),
-                      if (user.isAdmin) ...[
-                        const SizedBox(height: 18),
-                        PrimaryButton(
-                          label: 'Save Organisation',
-                          isLoading: saving,
-                          onPressed: () async {
-                            if (!(formKey.currentState?.validate() ?? false)) {
-                              return;
-                            }
-                            setSheetState(() => saving = true);
-                            try {
-                              await orgRepo.updateOrganisation(
-                                orgId,
-                                OrganisationUpdateRequest(
-                                  name: nameCtrl.text.trim(),
-                                  description: descCtrl.text.trim(),
-                                  workType: selectedWorkType,
-                                  industry: industryCtrl.text.trim(),
-                                  location: LocationModel(
-                                    address: org.location.address,
-                                    city: cityCtrl.text.trim(),
-                                    state: stateCtrl.text.trim(),
-                                    country: countryCtrl.text.trim(),
-                                  ),
-                                ),
-                              );
-                              if (mounted) {
-                                context
-                                    .read<ProfileBloc>()
-                                    .add(const ProfileRequested());
-                              }
-                              if (sheetCtx.mounted) {
-                                Navigator.of(sheetCtx).pop();
-                              }
-                            } catch (e) {
-                              setSheetState(() => saving = false);
-                              if (sheetCtx.mounted) {
-                                ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                  SnackBar(content: Text('$e')),
-                                );
-                              }
-                            }
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      useRootNavigator: true,
+      builder: (sheetCtx) => _OrganisationDetailsSheet(
+        orgId: orgId,
+        org: org,
+        isAdmin: user.isAdmin,
+        orgRepo: orgRepo,
+        onSaved: () {
+          if (mounted) {
+            context.read<ProfileBloc>().add(const ProfileRequested());
+          }
+        },
+      ),
     );
-
-    nameCtrl.dispose();
-    descCtrl.dispose();
-    industryCtrl.dispose();
-    cityCtrl.dispose();
-    stateCtrl.dispose();
-    countryCtrl.dispose();
   }
 
   Future<void> _confirmLogout() async {
@@ -421,7 +269,7 @@ class _ProfilePageState extends State<ProfilePage> {
               context.read<ProfileBloc>().add(const ProfileRequested());
             },
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 108),
               children: [
                 Card(
                   child: Padding(
@@ -640,6 +488,208 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Modal bottom sheet for viewing and updating organisation details.
+///
+/// Owns its [TextEditingController] lifecycle so controllers are only disposed
+/// in [State.dispose] after the sheet's exit transition has finished.
+class _OrganisationDetailsSheet extends StatefulWidget {
+  const _OrganisationDetailsSheet({
+    required this.orgId,
+    required this.org,
+    required this.isAdmin,
+    required this.orgRepo,
+    required this.onSaved,
+  });
+
+  final String orgId;
+  final OrganisationModel org;
+  final bool isAdmin;
+  final OrganisationRepository orgRepo;
+  final VoidCallback onSaved;
+
+  @override
+  State<_OrganisationDetailsSheet> createState() =>
+      _OrganisationDetailsSheetState();
+}
+
+class _OrganisationDetailsSheetState extends State<_OrganisationDetailsSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  late final TextEditingController _descController;
+  late final TextEditingController _industryController;
+  late final TextEditingController _cityController;
+  late final TextEditingController _stateController;
+  late final TextEditingController _countryController;
+  late WorkType _selectedWorkType;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.org.name);
+    _descController = TextEditingController(text: widget.org.description);
+    _industryController = TextEditingController(text: widget.org.industry);
+    _cityController = TextEditingController(text: widget.org.location.city);
+    _stateController = TextEditingController(text: widget.org.location.state);
+    _countryController =
+        TextEditingController(text: widget.org.location.country);
+    _selectedWorkType = widget.org.workType == WorkType.unknown
+        ? WorkType.itSoftware
+        : widget.org.workType;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descController.dispose();
+    _industryController.dispose();
+    _cityController.dispose();
+    _stateController.dispose();
+    _countryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _saving = true);
+    try {
+      await widget.orgRepo.updateOrganisation(
+        widget.orgId,
+        OrganisationUpdateRequest(
+          name: _nameController.text.trim(),
+          description: _descController.text.trim(),
+          workType: _selectedWorkType,
+          industry: _industryController.text.trim(),
+          location: LocationModel(
+            address: widget.org.location.address,
+            city: _cityController.text.trim(),
+            state: _stateController.text.trim(),
+            country: _countryController.text.trim(),
+          ),
+        ),
+      );
+      widget.onSaved();
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.isAdmin
+                    ? 'Organisation Details (Admin)'
+                    : 'Organisation',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                controller: _nameController,
+                label: 'Name',
+                enabled: widget.isAdmin && !_saving,
+                validator: (v) => Validators.requiredField(v, label: 'Name'),
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: _descController,
+                label: 'Description',
+                maxLines: 2,
+                enabled: widget.isAdmin && !_saving,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<WorkType>(
+                initialValue: _selectedWorkType,
+                decoration: const InputDecoration(labelText: 'Work Type'),
+                items: WorkType.values
+                    .where((w) => w != WorkType.unknown)
+                    .map(
+                      (w) => DropdownMenuItem(
+                        value: w,
+                        child: Text(w.label),
+                      ),
+                    )
+                    .toList(),
+                onChanged: widget.isAdmin && !_saving
+                    ? (v) {
+                        if (v != null) {
+                          setState(() => _selectedWorkType = v);
+                        }
+                      }
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: _industryController,
+                label: 'Industry',
+                enabled: widget.isAdmin && !_saving,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppTextField(
+                      controller: _cityController,
+                      label: 'City',
+                      enabled: widget.isAdmin && !_saving,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppTextField(
+                      controller: _stateController,
+                      label: 'State',
+                      enabled: widget.isAdmin && !_saving,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: _countryController,
+                label: 'Country',
+                enabled: widget.isAdmin && !_saving,
+              ),
+              if (widget.isAdmin) ...[
+                const SizedBox(height: 18),
+                PrimaryButton(
+                  label: 'Save Organisation',
+                  isLoading: _saving,
+                  onPressed: _submit,
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
