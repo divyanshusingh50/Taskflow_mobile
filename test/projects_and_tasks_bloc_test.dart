@@ -4,12 +4,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
+import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
+import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/notifications/data/models/notification_model.dart';
 import 'package:taskflow_mobile/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:taskflow_mobile/features/notifications/presentation/bloc/notifications_bloc.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
+import 'package:taskflow_mobile/features/projects/presentation/bloc/project_details_bloc.dart';
 import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_bloc.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 import 'package:taskflow_mobile/features/tasks/data/repositories/tasks_repository.dart';
@@ -22,6 +25,8 @@ class MockTasksRepository extends Mock implements TasksRepository {}
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
+
+class MockActivityRepository extends Mock implements ActivityRepository {}
 
 void main() {
   const userSummary = UserSummaryModel(
@@ -276,6 +281,60 @@ void main() {
       verify: (bloc) {
         expect(bloc.state.unreadCount, 0);
         expect(bloc.state.items.first.isRead, isTrue);
+      },
+    );
+  });
+
+  group('ProjectDetailsBloc', () {
+    late MockProjectsRepository projectsRepository;
+    late MockTasksRepository tasksRepository;
+    late MockActivityRepository activityRepository;
+
+    setUp(() {
+      projectsRepository = MockProjectsRepository();
+      tasksRepository = MockTasksRepository();
+      activityRepository = MockActivityRepository();
+    });
+
+    blocTest<ProjectDetailsBloc, ProjectDetailsState>(
+      'marks isNotFound true when GET /projects/:id throws NotFoundFailure (404)',
+      build: () {
+        when(() => projectsRepository.getProjectById('p-restricted'))
+            .thenThrow(const NotFoundFailure('Project not found'));
+        when(
+          () => tasksRepository.getTasks(
+            projectId: 'p-restricted',
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer(
+          (_) async => PaginatedResponse<TaskModel>(
+            items: const [],
+            meta: PaginationMeta.empty(),
+          ),
+        );
+        when(
+          () => activityRepository.getActivity(
+            projectId: 'p-restricted',
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer(
+          (_) async => PaginatedResponse<ActivityLogModel>(
+            items: const [],
+            meta: PaginationMeta.empty(),
+          ),
+        );
+        return ProjectDetailsBloc(
+          projectsRepository: projectsRepository,
+          tasksRepository: tasksRepository,
+          activityRepository: activityRepository,
+        );
+      },
+      act: (bloc) =>
+          bloc.add(const ProjectDetailsRequested('p-restricted')),
+      verify: (bloc) {
+        expect(bloc.state.status, ProjectDetailsStatus.failure);
+        expect(bloc.state.isNotFound, isTrue);
+        expect(bloc.state.project, isNull);
       },
     );
   });

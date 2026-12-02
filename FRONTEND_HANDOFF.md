@@ -239,10 +239,10 @@ Allowed values:
    - Request Body: `{ name, description, owner?, members?: string[], color?, status?: "active" | "archived" }`
    - Response (`200`): `{ message: "Project Saved", data: Project }`
 
-2. **`GET /api/projects`** *(All org members)*
+2. **`GET /api/projects`** *(Returns only projects in the user's organisation where the user is `owner` (creator) or in `members[]`)*
    - Response (`200`): `{ message: "Projects List", data: Project[] }`
 
-3. **`GET /api/projects/:id`** *(All org members)*
+3. **`GET /api/projects/:id`** *(Returns project details only if the user is `owner` or in `members[]` within the same organisation; `404` otherwise)*
    - Response (`200`): `{ message: "Project fethched", data: Project }`
 
 4. **`PUT /api/projects/:id`** *(Admin only)*
@@ -362,4 +362,5 @@ Make sure your login flow and API client match the updated backend response form
      - Only the admin decides which organisation users from `GET /api/user` are added to a project (`POST /api/projects/:id/members`) or assigned to a task (`POST /api/tasks` / `PATCH /api/tasks/:id/assign`).
    - **When `isAdmin == false` (`role == "user"`)**:
      - Hide project creation/deletion, project member add/remove, task creation/deletion, and task assignment controls (the backend also blocks these with `403 Forbidden`).
-     - Allow viewing their organisation's projects & tasks, updating task status (`PATCH /api/tasks/:id/status`), commenting (`POST /api/tasks/:id/comments`), and viewing notifications & activity.
+     - Project list (`GET /api/projects`) and detail (`GET /api/projects/:id`) automatically return only projects the user created (`owner`) or belongs to (`members[]`). Do not cache projects across user logins—always re-fetch `GET /api/projects` after login and handle `404` gracefully when opening a project link the user no longer has access to.
+     - Allow viewing their projects & tasks, updating task status (`PATCH /api/tasks/:id/status`), commenting (`POST /api/tasks/:id/comments`), and viewing notifications & activity.

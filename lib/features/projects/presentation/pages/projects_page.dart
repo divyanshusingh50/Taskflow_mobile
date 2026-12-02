@@ -217,8 +217,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   return EmptyStateView(
                     title: 'No projects found',
                     message: isAdmin
-                        ? 'Create a project to organize tasks and collaborate with your team.'
-                        : 'No projects are available in your organisation yet.',
+                        ? 'Create a project or get added as a member to see projects here.'
+                        : 'You have not created or been added to any projects yet.',
                     icon: Icons.folder_open_outlined,
                     actionLabel: isAdmin ? 'Create Project' : null,
                     onAction: isAdmin

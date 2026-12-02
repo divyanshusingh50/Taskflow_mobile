@@ -199,6 +199,21 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
             }
             if (state.status == ProjectDetailsStatus.failure &&
                 project == null) {
+              if (state.isNotFound) {
+                return EmptyStateView(
+                  title: 'Project unavailable',
+                  message:
+                      'This project does not exist or you no longer have access to it.',
+                  icon: Icons.folder_off_outlined,
+                  actionLabel: 'Back to Projects',
+                  onAction: () {
+                    context
+                        .read<ProjectsBloc>()
+                        .add(const ProjectsRequested(refresh: true));
+                    context.go(RoutePaths.projects);
+                  },
+                );
+              }
               return ErrorStateView(
                 message: state.errorMessage ?? 'Unable to load project.',
                 onRetry: () => context

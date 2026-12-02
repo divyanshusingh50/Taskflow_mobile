@@ -60,6 +60,7 @@ class ProjectDetailsState extends Equatable {
     this.tasks = const [],
     this.activities = const [],
     this.errorMessage,
+    this.isNotFound = false,
   });
 
   final ProjectDetailsStatus status;
@@ -67,6 +68,7 @@ class ProjectDetailsState extends Equatable {
   final List<TaskModel> tasks;
   final List<ActivityLogModel> activities;
   final String? errorMessage;
+  final bool isNotFound;
 
   ProjectDetailsState copyWith({
     ProjectDetailsStatus? status,
@@ -75,6 +77,7 @@ class ProjectDetailsState extends Equatable {
     List<ActivityLogModel>? activities,
     String? errorMessage,
     bool clearError = false,
+    bool? isNotFound,
   }) {
     return ProjectDetailsState(
       status: status ?? this.status,
@@ -82,11 +85,13 @@ class ProjectDetailsState extends Equatable {
       tasks: tasks ?? this.tasks,
       activities: activities ?? this.activities,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      isNotFound: isNotFound ?? this.isNotFound,
     );
   }
 
   @override
-  List<Object?> get props => [status, project, tasks, activities, errorMessage];
+  List<Object?> get props =>
+      [status, project, tasks, activities, errorMessage, isNotFound];
 }
 
 class ProjectDetailsBloc
@@ -115,6 +120,7 @@ class ProjectDetailsBloc
     emit(state.copyWith(
       status: ProjectDetailsStatus.loading,
       clearError: true,
+      isNotFound: false,
     ));
     try {
       final projectFuture = _projectsRepository.getProjectById(event.projectId);
@@ -146,16 +152,25 @@ class ProjectDetailsBloc
         project: project,
         tasks: taskPage.items,
         activities: activityPage.items,
+        isNotFound: false,
+      ));
+    } on NotFoundFailure catch (f) {
+      emit(state.copyWith(
+        status: ProjectDetailsStatus.failure,
+        errorMessage: f.message,
+        isNotFound: true,
       ));
     } on Failure catch (f) {
       emit(state.copyWith(
         status: ProjectDetailsStatus.failure,
         errorMessage: f.message,
+        isNotFound: false,
       ));
     } catch (e) {
       emit(state.copyWith(
         status: ProjectDetailsStatus.failure,
         errorMessage: Failure.fromException(e).message,
+        isNotFound: false,
       ));
     }
   }

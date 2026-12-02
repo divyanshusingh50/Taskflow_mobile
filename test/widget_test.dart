@@ -3,10 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
 import 'package:taskflow_mobile/core/widgets/status_priority_chips.dart';
+import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
+import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
 import 'package:taskflow_mobile/features/auth/data/repositories/auth_repository.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
@@ -21,14 +24,21 @@ import 'package:taskflow_mobile/features/notifications/presentation/bloc/notific
 import 'package:taskflow_mobile/features/organisations/data/models/organisation_model.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 import 'package:taskflow_mobile/features/projects/data/repositories/projects_repository.dart';
+import 'package:taskflow_mobile/features/projects/presentation/bloc/project_details_bloc.dart';
 import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_bloc.dart';
+import 'package:taskflow_mobile/features/projects/presentation/pages/project_details_page.dart';
 import 'package:taskflow_mobile/features/projects/presentation/pages/projects_page.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
+import 'package:taskflow_mobile/features/tasks/data/repositories/tasks_repository.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/widgets/task_card.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 
 class MockProjectsRepository extends Mock implements ProjectsRepository {}
+
+class MockTasksRepository extends Mock implements TasksRepository {}
+
+class MockActivityRepository extends Mock implements ActivityRepository {}
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
@@ -376,5 +386,67 @@ void main() {
     await tester.pump();
 
     expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('ProjectDetailsPage handles 404 access loss gracefully',
+      (tester) async {
+    final mockAuthRepo = MockAuthRepository();
+    final mockProjectsRepo = MockProjectsRepository();
+    final mockTasksRepo = MockTasksRepository();
+    final mockActivityRepo = MockActivityRepository();
+
+    when(() => mockProjectsRepo.getProjectById('p-restricted'))
+        .thenThrow(const NotFoundFailure('Project not found'));
+    when(
+      () => mockTasksRepo.getTasks(
+        projectId: 'p-restricted',
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer(
+      (_) async => PaginatedResponse<TaskModel>(
+        items: const [],
+        meta: PaginationMeta.empty(),
+      ),
+    );
+    when(
+      () => mockActivityRepo.getActivity(
+        projectId: 'p-restricted',
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer(
+      (_) async => PaginatedResponse<ActivityLogModel>(
+        items: const [],
+        meta: PaginationMeta.empty(),
+      ),
+    );
+
+    final authBloc = AuthBloc(authRepository: mockAuthRepo);
+    addTearDown(authBloc.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider(
+            create: (_) => ProjectsBloc(projectsRepository: mockProjectsRepo),
+          ),
+          BlocProvider(
+            create: (_) => ProjectDetailsBloc(
+              projectsRepository: mockProjectsRepo,
+              tasksRepository: mockTasksRepo,
+              activityRepository: mockActivityRepo,
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          home: ProjectDetailsPage(projectId: 'p-restricted'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Project unavailable'), findsOneWidget);
+    expect(find.text('Back to Projects'), findsOneWidget);
   });
 }
