@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:taskflow_mobile/app/dependency_injection.dart';
 import 'package:taskflow_mobile/app/route_paths.dart';
+import 'package:taskflow_mobile/app/widgets/glass_bottom_nav_bar.dart';
 import 'package:taskflow_mobile/features/activity/presentation/bloc/activity_bloc.dart';
 import 'package:taskflow_mobile/features/activity/presentation/pages/activity_page.dart';
 import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
@@ -258,7 +259,7 @@ class _MainShellScaffold extends StatelessWidget {
       bottomNavigationBar: BlocBuilder<NotificationsBloc, NotificationsState>(
         buildWhen: (prev, curr) => prev.unreadCount != curr.unreadCount,
         builder: (context, notifState) {
-          return NavigationBar(
+          return GlassBottomNavBar(
             selectedIndex: navigationShell.currentIndex,
             onDestinationSelected: (index) {
               navigationShell.goBranch(
@@ -266,33 +267,26 @@ class _MainShellScaffold extends StatelessWidget {
                 initialLocation: index == navigationShell.currentIndex,
               );
             },
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.folder_outlined),
-                selectedIcon: Icon(Icons.folder),
+            items: [
+              const GlassNavItem(
+                icon: Icons.folder_outlined,
+                selectedIcon: Icons.folder,
                 label: 'Projects',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.check_box_outlined),
-                selectedIcon: Icon(Icons.check_box),
+              const GlassNavItem(
+                icon: Icons.check_box_outlined,
+                selectedIcon: Icons.check_box,
                 label: 'My Tasks',
               ),
-              NavigationDestination(
-                icon: Badge.count(
-                  isLabelVisible: notifState.unreadCount > 0,
-                  count: notifState.unreadCount,
-                  child: const Icon(Icons.notifications_outlined),
-                ),
-                selectedIcon: Badge.count(
-                  isLabelVisible: notifState.unreadCount > 0,
-                  count: notifState.unreadCount,
-                  child: const Icon(Icons.notifications),
-                ),
+              GlassNavItem(
+                icon: Icons.notifications_outlined,
+                selectedIcon: Icons.notifications,
                 label: 'Alerts',
+                badgeCount: notifState.unreadCount,
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
+              const GlassNavItem(
+                icon: Icons.person_outline,
+                selectedIcon: Icons.person,
                 label: 'Profile',
               ),
             ],

@@ -18,10 +18,10 @@ class TaskCard extends StatelessWidget {
   final VoidCallback onTap;
   final ValueChanged<TaskStatus>? onStatusSelected;
 
-  Color _priorityBarColor() {
+  Color _priorityBarColor(bool isDark) {
     return switch (task.priority) {
       TaskPriority.high => AppColors.priorityHigh,
-      TaskPriority.medium => AppColors.priorityMedium,
+      TaskPriority.medium => isDark ? AppColors.muted : AppColors.priorityMedium,
       TaskPriority.low => AppColors.priorityLow,
       TaskPriority.unknown => AppColors.todo,
     };
@@ -30,7 +30,7 @@ class TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final barColor = _priorityBarColor();
+    final barColor = _priorityBarColor(theme.brightness == Brightness.dark);
 
     return Card(
       clipBehavior: Clip.antiAlias,

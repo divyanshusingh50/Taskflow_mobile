@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
+import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/date_formatter.dart';
 import 'package:taskflow_mobile/core/widgets/user_avatar.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
@@ -42,15 +43,16 @@ class MemberTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                color: theme.colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: theme.colorScheme.outline),
               ),
               child: Text(
                 'Owner',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.primary,
+                  color: theme.colorScheme.onPrimaryContainer,
                 ),
               ),
             ),
@@ -90,7 +92,7 @@ class MemberTile extends StatelessWidget {
                   value: 'remove',
                   child: Text(
                     'Remove from project',
-                    style: TextStyle(color: Colors.red),
+                    style: TextStyle(color: AppColors.error),
                   ),
                 ),
               ],

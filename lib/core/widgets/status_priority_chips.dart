@@ -13,7 +13,7 @@ class StatusChip extends StatelessWidget {
       TaskStatus.todo => AppColors.todo,
       TaskStatus.inProgress => AppColors.inProgress,
       TaskStatus.completed => AppColors.completed,
-      TaskStatus.unknown => Colors.grey,
+      TaskStatus.unknown => AppColors.muted,
     };
 
     return _LabelPill(
@@ -30,11 +30,12 @@ class PriorityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = switch (priority) {
       TaskPriority.low => AppColors.priorityLow,
-      TaskPriority.medium => AppColors.priorityMedium,
+      TaskPriority.medium => isDark ? AppColors.muted : AppColors.priorityMedium,
       TaskPriority.high => AppColors.priorityHigh,
-      TaskPriority.unknown => Colors.grey,
+      TaskPriority.unknown => AppColors.muted,
     };
 
     return _LabelPill(
@@ -60,6 +61,7 @@ class _LabelPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Text(
         label,

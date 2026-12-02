@@ -139,18 +139,19 @@ class _KanbanColumn extends StatelessWidget {
       },
       builder: (context, candidateData, _) {
         final isHighlighted = candidateData.isNotEmpty;
+        final isDark = theme.brightness == Brightness.dark;
         return Container(
           width: 280,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: isHighlighted
                 ? accentColor.withValues(alpha: 0.1)
-                : theme.colorScheme.surfaceContainerLow,
+                : (isDark ? AppColors.cardDark : AppColors.primaryLight),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isHighlighted
                   ? accentColor
-                  : theme.dividerColor.withValues(alpha: 0.4),
+                  : (isDark ? AppColors.borderDark : AppColors.border),
               width: isHighlighted ? 2 : 1,
             ),
           ),

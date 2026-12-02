@@ -398,7 +398,14 @@ class _SummaryCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                 ),
-                Icon(icon, size: 18, color: color),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, size: 16, color: color),
+                ),
               ],
             ),
             Text(

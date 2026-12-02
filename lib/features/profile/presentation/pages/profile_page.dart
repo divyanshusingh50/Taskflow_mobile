@@ -566,8 +566,19 @@ class _ProfilePageState extends State<ProfilePage> {
                 else
                   FilledButton.tonal(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primaryLight,
-                      foregroundColor: AppColors.primary,
+                      backgroundColor:
+                          Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.cardDark
+                              : AppColors.primaryLight,
+                      foregroundColor:
+                          Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.bg
+                              : AppColors.primary,
+                      side: BorderSide(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.borderDark
+                            : AppColors.border,
+                      ),
                       minimumSize: const Size.fromHeight(46),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -607,10 +618,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                FilledButton.tonal(
+                FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.errorLight,
-                    foregroundColor: AppColors.error,
+                    backgroundColor:
+                        Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.primary
+                            : AppColors.dark,
+                    foregroundColor: AppColors.bg,
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

@@ -21,13 +21,13 @@ class AppConstants {
   static const int maxCommentLength = 2000;
 
   static const List<String> projectColorSwatches = [
-    '#4F46E5', // Indigo (Primary)
-    '#F59E0B', // Amber
+    '#334155', // Slate Primary
+    '#0F172A', // Slate Dark
+    '#475569', // Slate Secondary
     '#10B981', // Emerald
+    '#F59E0B', // Amber
     '#EF4444', // Coral Red
-    '#8B5CF6', // Violet
-    '#06B6D4', // Cyan
     '#3B82F6', // Blue
-    '#6B7280', // Slate
+    '#94A3B8', // Slate Muted
   ];
 }

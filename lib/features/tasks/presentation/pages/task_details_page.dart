@@ -378,8 +378,16 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
                       return Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE5E7EB).withValues(alpha: 0.6),
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.cardDark
+                              : AppColors.primaryLight,
                           borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? AppColors.borderDark
+                                    : AppColors.border,
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -606,13 +614,14 @@ class _SectionTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? AppColors.cardLight : Colors.transparent,
+            color: selected ? AppColors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           alignment: Alignment.center,
@@ -622,8 +631,8 @@ class _SectionTab extends StatelessWidget {
               fontSize: 13,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: selected
-                  ? AppColors.textPrimaryLight
-                  : AppColors.textSecondaryLight,
+                  ? AppColors.bg
+                  : (isDark ? AppColors.muted : AppColors.dark),
             ),
           ),
         ),

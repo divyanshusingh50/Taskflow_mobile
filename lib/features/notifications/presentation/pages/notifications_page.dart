@@ -194,7 +194,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Card(
-                                color: n.isRead ? null : AppColors.primaryLight,
+                                color: n.isRead
+                                    ? null
+                                    : (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? AppColors.primary
+                                            .withValues(alpha: 0.45)
+                                        : AppColors.primaryLight),
                                 clipBehavior: Clip.antiAlias,
                                 child: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(

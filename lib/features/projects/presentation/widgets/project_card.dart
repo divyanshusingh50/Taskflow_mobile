@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/theme/app_colors.dart';
 import 'package:taskflow_mobile/core/utils/color_utils.dart';
+import 'package:taskflow_mobile/core/widgets/member_avatar_row.dart';
 import 'package:taskflow_mobile/features/projects/data/models/project_model.dart';
 
 class ProjectCard extends StatelessWidget {
@@ -64,12 +65,29 @@ class ProjectCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          project.taskCount != null
-                              ? '${project.members.length} members • ${project.taskCount} tasks'
-                              : '${project.members.length} members',
-                          style: theme.textTheme.bodySmall,
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '${project.members.length} ${project.members.length == 1 ? 'member' : 'members'}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            if (project.members.isNotEmpty)
+                              MemberAvatarRow(
+                                members: project.members
+                                    .map((m) => m.user)
+                                    .toList(growable: false),
+                                colorSeed: project.id.hashCode,
+                              ),
+                            if (project.taskCount != null)
+                              Text(
+                                '• ${project.taskCount} tasks',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -79,16 +97,22 @@ class ProjectCard extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: isArchived
-                          ? Colors.grey.withValues(alpha: 0.14)
+                          ? AppColors.primaryLight
                           : AppColors.successLight,
                       borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: isArchived
+                            ? AppColors.border
+                            : AppColors.completed.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Text(
                       project.status.label,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isArchived ? AppColors.todo : AppColors.completed,
+                        color:
+                            isArchived ? AppColors.primary : AppColors.completed,
                       ),
                     ),
                   ),

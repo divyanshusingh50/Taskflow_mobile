@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:taskflow_mobile/core/theme/app_colors.dart';
 
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
@@ -23,13 +22,14 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final url = imageUrl?.trim();
     if (url != null && url.isNotEmpty) {
       return Semantics(
         label: 'Avatar for $name',
         child: CircleAvatar(
           radius: radius,
-          backgroundColor: AppColors.primary.withValues(alpha: 0.14),
+          backgroundColor: colorScheme.primaryContainer,
           backgroundImage: CachedNetworkImageProvider(url),
           onBackgroundImageError: (_, _) {},
           child: null,
@@ -41,11 +41,11 @@ class UserAvatar extends StatelessWidget {
       label: 'Avatar for $name',
       child: CircleAvatar(
         radius: radius,
-        backgroundColor: AppColors.primary.withValues(alpha: 0.16),
+        backgroundColor: colorScheme.primaryContainer,
         child: Text(
           _initials,
           style: TextStyle(
-            color: AppColors.primary,
+            color: colorScheme.onPrimaryContainer,
             fontWeight: FontWeight.w700,
             fontSize: radius * 0.72,
           ),

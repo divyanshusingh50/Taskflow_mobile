@@ -13,16 +13,17 @@ class AppTheme {
       onPrimaryContainer: AppColors.primary,
       secondary: AppColors.secondary,
       onSecondary: Colors.white,
-      secondaryContainer: AppColors.primaryLight,
-      onSecondaryContainer: AppColors.textPrimaryLight,
+      secondaryContainer: AppColors.primary,
+      onSecondaryContainer: AppColors.bg,
       error: AppColors.error,
       onError: Colors.white,
       surface: AppColors.cardLight,
       onSurface: AppColors.textPrimaryLight,
       onSurfaceVariant: AppColors.textSecondaryLight,
       surfaceContainerLow: AppColors.surfaceLight,
-      surfaceContainerHighest: Color(0xFFF3F4F6),
+      surfaceContainerHighest: AppColors.primaryLight,
       outline: AppColors.borderLight,
+      outlineVariant: AppColors.border,
     );
 
     return ThemeData(
@@ -95,6 +96,8 @@ class AppTheme {
         filled: true,
         fillColor: AppColors.cardLight,
         hintStyle: const TextStyle(color: AppColors.textSecondaryLight),
+        prefixIconColor: AppColors.muted,
+        suffixIconColor: AppColors.muted,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -150,22 +153,16 @@ class AppTheme {
         shape: CircleBorder(),
         elevation: 2,
       ),
-      chipTheme: const ChipThemeData(
-        backgroundColor: AppColors.cardLight,
+      chipTheme: ChipThemeData(
+        color: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? AppColors.primary
+              : AppColors.cardLight;
+        }),
         selectedColor: AppColors.primary,
         secondarySelectedColor: AppColors.primary,
-        labelStyle: TextStyle(
-          color: AppColors.textPrimaryLight,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-        secondaryLabelStyle: TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-        side: BorderSide(color: AppColors.borderLight),
-        shape: StadiumBorder(),
+        side: const BorderSide(color: AppColors.borderLight),
+        shape: const StadiumBorder(),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.cardLight,
@@ -202,15 +199,57 @@ class AppTheme {
         color: AppColors.borderLight,
         thickness: 1,
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.cardLight,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.borderLight),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.cardLight,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.cardLight,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.borderLight),
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.dark,
+        contentTextStyle: TextStyle(color: AppColors.bg),
+        behavior: SnackBarBehavior.floating,
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: AppColors.primary,
+        textColor: AppColors.dark,
+      ),
     );
   }
 
   static ThemeData get dark {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
-      primary: const Color(0xFF818CF8),
+      primary: AppColors.muted,
+      onPrimary: AppColors.dark,
+      primaryContainer: AppColors.primary,
+      onPrimaryContainer: AppColors.bg,
       secondary: AppColors.secondary,
+      secondaryContainer: AppColors.primary,
+      onSecondaryContainer: AppColors.bg,
       surface: AppColors.cardDark,
+      onSurface: AppColors.textPrimaryDark,
+      onSurfaceVariant: AppColors.textSecondaryDark,
+      surfaceContainerLow: AppColors.cardDark,
+      surfaceContainerHighest: AppColors.primary,
+      outline: AppColors.borderDark,
       error: AppColors.error,
       brightness: Brightness.dark,
     );
@@ -251,7 +290,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF818CF8), width: 1.5),
+          borderSide: const BorderSide(color: AppColors.muted, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -287,12 +326,51 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.cardDark,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.24),
+        indicatorColor: AppColors.primary,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      ),
+      chipTheme: ChipThemeData(
+        color: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? AppColors.primary
+              : AppColors.cardDark;
+        }),
+        selectedColor: AppColors.primary,
+        secondarySelectedColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.borderDark),
+        shape: const StadiumBorder(),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderDark,
         thickness: 1,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.cardDark,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.borderDark),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.cardDark,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.cardDark,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.borderDark),
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.primary,
+        contentTextStyle: TextStyle(color: AppColors.bg),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }

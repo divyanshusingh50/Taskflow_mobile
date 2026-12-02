@@ -3,11 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:taskflow_mobile/app/widgets/glass_bottom_nav_bar.dart';
 import 'package:taskflow_mobile/core/errors/failure.dart';
 import 'package:taskflow_mobile/core/models/enums.dart';
 import 'package:taskflow_mobile/core/network/api_response.dart';
+import 'package:taskflow_mobile/core/theme/app_colors.dart';
+import 'package:taskflow_mobile/core/theme/app_theme.dart';
+import 'package:taskflow_mobile/core/widgets/member_avatar_row.dart';
 import 'package:taskflow_mobile/core/widgets/state_views.dart';
 import 'package:taskflow_mobile/core/widgets/status_priority_chips.dart';
+import 'package:taskflow_mobile/features/projects/presentation/widgets/project_card.dart';
 import 'package:taskflow_mobile/features/activity/data/models/activity_log_model.dart';
 import 'package:taskflow_mobile/features/activity/data/repositories/activity_repository.dart';
 import 'package:taskflow_mobile/features/auth/data/models/user_model.dart';
@@ -506,5 +511,151 @@ void main() {
 
     expect(find.text('Task unavailable'), findsOneWidget);
     expect(find.text('Back to Tasks'), findsOneWidget);
+  });
+
+  testWidgets('Theme applies light card bg, dark medium priority, and light selected tab text',
+      (tester) async {
+    expect(AppTheme.light.cardTheme.color, AppColors.bg);
+    expect(AppColors.priorityMedium, AppColors.dark);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: FilterChip(
+            label: const Text('All'),
+            selected: true,
+            showCheckmark: false,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final richText = tester.widget<RichText>(
+      find.descendant(
+        of: find.text('All'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(richText.text.style?.color, AppColors.bg);
+  });
+
+  test('extractMemberInitials handles multi-word, single-word, and empty names',
+      () {
+    expect(extractMemberInitials('Alice Morgan'), 'AM');
+    expect(extractMemberInitials('Mary Jane Watson'), 'MW');
+    expect(extractMemberInitials('Alex'), 'AL');
+    expect(extractMemberInitials('R'), 'R');
+    expect(extractMemberInitials('   '), '?');
+    expect(extractMemberInitials(null), '?');
+  });
+
+  testWidgets('ProjectCard renders member initials and +N overflow without overflow error',
+      (tester) async {
+    final members = [
+      const ProjectMemberModel(
+        user: UserSummaryModel(id: '1', name: 'Alice Morgan', email: 'a@x.com'),
+      ),
+      const ProjectMemberModel(
+        user: UserSummaryModel(id: '2', name: 'Maya', email: 'm@x.com'),
+      ),
+      const ProjectMemberModel(
+        user: UserSummaryModel(id: '3', name: 'Riya Singh', email: 'r@x.com'),
+      ),
+      const ProjectMemberModel(
+        user: UserSummaryModel(id: '4', name: 'S', email: 's@x.com'),
+      ),
+      const ProjectMemberModel(
+        user: UserSummaryModel(id: '5', name: '', email: 'd@x.com'),
+      ),
+      const ProjectMemberModel(
+        user: UserSummaryModel(id: '6', name: 'Karan Mehta', email: 'k@x.com'),
+      ),
+      const ProjectMemberModel(
+        user: UserSummaryModel(id: '7', name: 'Neha Jain', email: 'n@x.com'),
+      ),
+    ];
+
+    final project = ProjectModel(
+      id: 'p1',
+      name: 'Peach Rollout',
+      owner: members.first.user,
+      members: members,
+      taskCount: 12,
+      completedTaskCount: 6,
+      createdAt: DateTime.utc(2026, 12, 2),
+      updatedAt: DateTime.utc(2026, 12, 2),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: ProjectCard(project: project, onTap: () {}),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('7 members'), findsOneWidget);
+    expect(find.text('AM'), findsOneWidget);
+    expect(find.text('MA'), findsOneWidget);
+    expect(find.text('RS'), findsOneWidget);
+    expect(find.text('S'), findsOneWidget);
+    expect(find.text('+3'), findsOneWidget);
+  });
+
+  testWidgets('GlassBottomNavBar renders pill frosted bar with Peach Pop active state',
+      (tester) async {
+    var tappedIndex = -1;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          bottomNavigationBar: GlassBottomNavBar(
+            selectedIndex: 1,
+            onDestinationSelected: (idx) => tappedIndex = idx,
+            items: const [
+              GlassNavItem(
+                icon: Icons.folder_outlined,
+                selectedIcon: Icons.folder,
+                label: 'Projects',
+              ),
+              GlassNavItem(
+                icon: Icons.check_box_outlined,
+                selectedIcon: Icons.check_box,
+                label: 'My Tasks',
+              ),
+              GlassNavItem(
+                icon: Icons.notifications_outlined,
+                selectedIcon: Icons.notifications,
+                label: 'Alerts',
+                badgeCount: 2,
+              ),
+              GlassNavItem(
+                icon: Icons.person_outline,
+                selectedIcon: Icons.person,
+                label: 'Profile',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.text('Projects'), findsOneWidget);
+    expect(find.text('My Tasks'), findsOneWidget);
+    expect(find.text('Alerts'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+
+    final activeLabel = tester.widget<Text>(find.text('My Tasks'));
+    expect(activeLabel.style?.color, AppColors.peachPop);
+
+    await tester.tap(find.text('Profile'));
+    expect(tappedIndex, 3);
   });
 }
