@@ -371,8 +371,8 @@ class _ProjectDetailsPageState extends State<ProjectDetailsPage> {
                         ? EmptyStateView(
                             title: 'No tasks yet',
                             message: isAdmin
-                                ? 'Add the first task to this project.'
-                                : 'No tasks have been created in this project yet.',
+                                ? 'Add a task to this project to see it here.'
+                                : 'No tasks created by or assigned to you in this project yet.',
                             icon: Icons.check_box_outlined,
                             actionLabel: isAdmin ? 'Add Task' : null,
                             onAction: isAdmin

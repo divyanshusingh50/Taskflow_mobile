@@ -17,6 +17,7 @@ import 'package:taskflow_mobile/features/projects/presentation/bloc/projects_blo
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 import 'package:taskflow_mobile/features/tasks/data/repositories/tasks_repository.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/bloc/kanban_bloc.dart';
+import 'package:taskflow_mobile/features/tasks/presentation/bloc/task_details_bloc.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/bloc/tasks_bloc.dart';
 
 class MockProjectsRepository extends Mock implements ProjectsRepository {}
@@ -335,6 +336,37 @@ void main() {
         expect(bloc.state.status, ProjectDetailsStatus.failure);
         expect(bloc.state.isNotFound, isTrue);
         expect(bloc.state.project, isNull);
+      },
+    );
+  });
+
+  group('TaskDetailsBloc', () {
+    late MockProjectsRepository projectsRepository;
+    late MockTasksRepository tasksRepository;
+    late MockActivityRepository activityRepository;
+
+    setUp(() {
+      projectsRepository = MockProjectsRepository();
+      tasksRepository = MockTasksRepository();
+      activityRepository = MockActivityRepository();
+    });
+
+    blocTest<TaskDetailsBloc, TaskDetailsState>(
+      'marks isNotFound true when GET /tasks/:id throws NotFoundFailure (404)',
+      build: () {
+        when(() => tasksRepository.getTaskById('t-restricted'))
+            .thenThrow(const NotFoundFailure('Task not found'));
+        return TaskDetailsBloc(
+          tasksRepository: tasksRepository,
+          projectsRepository: projectsRepository,
+          activityRepository: activityRepository,
+        );
+      },
+      act: (bloc) => bloc.add(const TaskDetailsRequested('t-restricted')),
+      verify: (bloc) {
+        expect(bloc.state.status, TaskDetailsStatus.failure);
+        expect(bloc.state.isNotFound, isTrue);
+        expect(bloc.state.task, isNull);
       },
     );
   });

@@ -13,6 +13,7 @@ import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:taskflow_mobile/features/comments/presentation/bloc/comments_bloc.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/bloc/task_details_bloc.dart';
+import 'package:taskflow_mobile/features/tasks/presentation/bloc/tasks_bloc.dart';
 
 class TaskDetailsPage extends StatefulWidget {
   const TaskDetailsPage({super.key, required this.taskId});
@@ -156,6 +157,21 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> {
               return const AppLoader(message: 'Loading task...');
             }
             if (state.status == TaskDetailsStatus.failure && task == null) {
+              if (state.isNotFound) {
+                return EmptyStateView(
+                  title: 'Task unavailable',
+                  message:
+                      'This task does not exist or you no longer have access to it.',
+                  icon: Icons.assignment_late_outlined,
+                  actionLabel: 'Back to Tasks',
+                  onAction: () {
+                    context
+                        .read<TasksBloc>()
+                        .add(const TasksRequested(refresh: true));
+                    context.go(RoutePaths.tasks);
+                  },
+                );
+              }
               return ErrorStateView(
                 message: state.errorMessage ?? 'Unable to load task.',
                 onRetry: () => context

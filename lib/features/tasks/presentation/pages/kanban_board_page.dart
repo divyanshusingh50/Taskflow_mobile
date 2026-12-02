@@ -70,7 +70,8 @@ class _KanbanBoardPageState extends State<KanbanBoardPage> {
           if (state.status == KanbanLoadStatus.empty) {
             return const EmptyStateView(
               title: 'No tasks on board',
-              message: 'Create tasks to organize them across workflow stages.',
+              message:
+                  'Tasks you create or are assigned to will appear across workflow stages.',
               icon: Icons.view_kanban_outlined,
             );
           }

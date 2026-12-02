@@ -81,6 +81,7 @@ class TaskDetailsState extends Equatable {
     this.assignableUsers = const [],
     this.activities = const [],
     this.errorMessage,
+    this.isNotFound = false,
   });
 
   final TaskDetailsStatus status;
@@ -88,6 +89,7 @@ class TaskDetailsState extends Equatable {
   final List<UserSummaryModel> assignableUsers;
   final List<ActivityLogModel> activities;
   final String? errorMessage;
+  final bool isNotFound;
 
   TaskDetailsState copyWith({
     TaskDetailsStatus? status,
@@ -96,6 +98,7 @@ class TaskDetailsState extends Equatable {
     List<ActivityLogModel>? activities,
     String? errorMessage,
     bool clearError = false,
+    bool? isNotFound,
   }) {
     return TaskDetailsState(
       status: status ?? this.status,
@@ -103,12 +106,19 @@ class TaskDetailsState extends Equatable {
       assignableUsers: assignableUsers ?? this.assignableUsers,
       activities: activities ?? this.activities,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      isNotFound: isNotFound ?? this.isNotFound,
     );
   }
 
   @override
-  List<Object?> get props =>
-      [status, task, assignableUsers, activities, errorMessage];
+  List<Object?> get props => [
+        status,
+        task,
+        assignableUsers,
+        activities,
+        errorMessage,
+        isNotFound,
+      ];
 }
 
 class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
@@ -134,7 +144,11 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
     TaskDetailsRequested event,
     Emitter<TaskDetailsState> emit,
   ) async {
-    emit(state.copyWith(status: TaskDetailsStatus.loading, clearError: true));
+    emit(state.copyWith(
+      status: TaskDetailsStatus.loading,
+      clearError: true,
+      isNotFound: false,
+    ));
     try {
       final task = await _tasksRepository.getTaskById(event.taskId);
       final byId = <String, UserSummaryModel>{};
@@ -164,11 +178,19 @@ class TaskDetailsBloc extends Bloc<TaskDetailsEvent, TaskDetailsState> {
         task: task,
         assignableUsers: byId.values.toList(),
         activities: activities,
+        isNotFound: false,
+      ));
+    } on NotFoundFailure catch (f) {
+      emit(state.copyWith(
+        status: TaskDetailsStatus.failure,
+        errorMessage: f.message,
+        isNotFound: true,
       ));
     } on Failure catch (f) {
       emit(state.copyWith(
         status: TaskDetailsStatus.failure,
         errorMessage: f.message,
+        isNotFound: false,
       ));
     }
   }

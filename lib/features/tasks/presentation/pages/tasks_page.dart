@@ -232,8 +232,8 @@ class _TasksPageState extends State<TasksPage> {
                     message: state.filters.hasActiveFilters
                         ? 'Try clearing your filters or search query.'
                         : (isAdmin
-                            ? 'Create your first task to get started.'
-                            : 'No tasks match your view yet.'),
+                            ? 'Create a task or have one assigned to you to get started.'
+                            : 'No tasks created by or assigned to you yet.'),
                     icon: Icons.task_alt_outlined,
                     actionLabel: state.filters.hasActiveFilters
                         ? 'Clear Filters'

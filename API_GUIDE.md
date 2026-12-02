@@ -76,8 +76,8 @@ All routes require Bearer authentication and enforce `organisationId: req.organi
 | Method | Endpoint | Request | Response |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/tasks` | Body: `{ title, description, project, assignedTo?, status?, priority?, dueDate?, tags? }` (`organisationId` inherited from `project`) | `200`: `{ message: "Task Created", data: Task }` |
-| `GET` | `/api/tasks` | Query: `?project=&status=&priority=&assignedTo=&isArchived=` | `200`: `{ message: "Tasks Fetched", data: Task[] }` |
-| `GET` | `/api/tasks/:id` | Param: `id` | `200`: `{ message: "Task fethched", data: Task }` |
+| `GET` | `/api/tasks` | Query: `?project=&status=&priority=&assignedTo=&isArchived=` (returns tasks in `req.organisationId` where user is `createdBy` or `assignedTo`) | `200`: `{ message: "Tasks Fetched", data: Task[] }` |
+| `GET` | `/api/tasks/:id` | Param: `id` (accessible only to `createdBy` or `assignedTo` in `req.organisationId`) | `200`: `{ message: "Task fethched", data: Task }` |
 | `PUT` | `/api/tasks/:id` | Param: `id`, Body: partial fields | `200`: `{ message: "task updated", data: Task }` |
 | `DELETE` | `/api/tasks/:id` | Param: `id` | `200`: `{ message: "task deleted", data: Task }` |
 | `PATCH` | `/api/tasks/:id/status` | Param: `id`, Body: `{ status: "todo" \| "inProgress" \| "Completed" }` | `200`: `{ message: "Task status updated", data: Task }` |

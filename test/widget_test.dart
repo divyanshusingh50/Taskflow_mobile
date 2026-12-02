@@ -17,6 +17,9 @@ import 'package:taskflow_mobile/features/auth/presentation/bloc/auth_event.dart'
 import 'package:taskflow_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/register_organisation_page.dart';
 import 'package:taskflow_mobile/features/auth/presentation/pages/register_page.dart';
+import 'package:taskflow_mobile/features/comments/data/models/comment_model.dart';
+import 'package:taskflow_mobile/features/comments/data/repositories/comments_repository.dart';
+import 'package:taskflow_mobile/features/comments/presentation/bloc/comments_bloc.dart';
 import 'package:taskflow_mobile/features/dashboard/data/models/dashboard_models.dart';
 import 'package:taskflow_mobile/features/dashboard/presentation/widgets/dashboard_charts.dart';
 import 'package:taskflow_mobile/features/notifications/data/repositories/notifications_repository.dart';
@@ -30,6 +33,9 @@ import 'package:taskflow_mobile/features/projects/presentation/pages/project_det
 import 'package:taskflow_mobile/features/projects/presentation/pages/projects_page.dart';
 import 'package:taskflow_mobile/features/tasks/data/models/task_model.dart';
 import 'package:taskflow_mobile/features/tasks/data/repositories/tasks_repository.dart';
+import 'package:taskflow_mobile/features/tasks/presentation/bloc/task_details_bloc.dart';
+import 'package:taskflow_mobile/features/tasks/presentation/bloc/tasks_bloc.dart';
+import 'package:taskflow_mobile/features/tasks/presentation/pages/task_details_page.dart';
 import 'package:taskflow_mobile/features/tasks/presentation/widgets/task_card.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
@@ -39,6 +45,8 @@ class MockProjectsRepository extends Mock implements ProjectsRepository {}
 class MockTasksRepository extends Mock implements TasksRepository {}
 
 class MockActivityRepository extends Mock implements ActivityRepository {}
+
+class MockCommentsRepository extends Mock implements CommentsRepository {}
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
@@ -448,5 +456,55 @@ void main() {
 
     expect(find.text('Project unavailable'), findsOneWidget);
     expect(find.text('Back to Projects'), findsOneWidget);
+  });
+
+  testWidgets('TaskDetailsPage handles 404 access loss gracefully',
+      (tester) async {
+    final mockAuthRepo = MockAuthRepository();
+    final mockProjectsRepo = MockProjectsRepository();
+    final mockTasksRepo = MockTasksRepository();
+    final mockActivityRepo = MockActivityRepository();
+    final mockCommentsRepo = MockCommentsRepository();
+
+    when(() => mockTasksRepo.getTaskById('t-restricted'))
+        .thenThrow(const NotFoundFailure('Task not found'));
+    when(() => mockCommentsRepo.getComments('t-restricted')).thenAnswer(
+      (_) async => PaginatedResponse<CommentModel>(
+        items: const [],
+        meta: PaginationMeta.empty(),
+      ),
+    );
+
+    final authBloc = AuthBloc(authRepository: mockAuthRepo);
+    addTearDown(authBloc.close);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider(
+            create: (_) => TasksBloc(tasksRepository: mockTasksRepo),
+          ),
+          BlocProvider(
+            create: (_) => TaskDetailsBloc(
+              tasksRepository: mockTasksRepo,
+              projectsRepository: mockProjectsRepo,
+              activityRepository: mockActivityRepo,
+            ),
+          ),
+          BlocProvider(
+            create: (_) => CommentsBloc(commentsRepository: mockCommentsRepo),
+          ),
+        ],
+        child: const MaterialApp(
+          home: TaskDetailsPage(taskId: 't-restricted'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Task unavailable'), findsOneWidget);
+    expect(find.text('Back to Tasks'), findsOneWidget);
   });
 }
